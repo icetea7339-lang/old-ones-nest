@@ -9994,7 +9994,9 @@ function draw() {
   // 운영판: 도면 높이는 남는 자리에서 일손 표 몫(줄 셋 남짓)을 먼저 떼고 잡는다 (큰 글씨에서도 표가 보이게)
   if (md === 'board') { let fixed = 0; Array.from(root.children).forEach(e => { if (e.id !== 'dn-cavew' && e.id !== 'dn-board' && !e.hidden && e.offsetParent !== null) fixed += e.offsetHeight; }); const rowH = (document.querySelector('#dn-board .dn-jr') || { offsetHeight: 40 }).offsetHeight || 40, want = Math.round(window.innerHeight * 0.3);
     // 일손 표가 여섯 줄 남짓 보이게 먼저 떼고, 남는 것만 도면에 준다 (가장 낮게 120)
-    $('dn-cavew').style.height = Math.max(120, Math.min(240, want, root.clientHeight - fixed - Math.round(rowH * 6.6 + 30))) + 'px'; }
+    // 도면이 150보다 낮으면 방이 줄처럼 뭉개진다. 표가 세 줄 남짓 남는 화면이면 150을 지키고, 아주 좁은 화면(큰 글씨)에서만 120까지 내린다
+    const rest = root.clientHeight - fixed, lo = rest - 150 >= rowH * 3.4 + 30 ? 150 : 120;
+    $('dn-cavew').style.height = Math.max(lo, Math.min(240, want, rest - Math.round(rowH * 6.6 + 30))) + 'px'; }
   else $('dn-cavew').style.height = '';
   guideTick();
 }
@@ -11030,7 +11032,7 @@ function isoPaint(c, t, W, H, dpr) {
     const p = iwp(gx, gy), ph = (k.id * 3 + tk) % 2, hp = dm && dm.kinHp[k.id] != null ? dm.kinHp[k.id] : k.hp;
     let fr = k.st === 'out' || hp <= 0 ? 'down' : (dm && dm.kinAtk[k.id] > t ? 'atk' : dm && dm.kinHurt[k.id] > t ? 'hurt' : ((tk + k.id) % 11 === 0 ? 'blink' : ph ? 'idle1' : 'idle0'));
     const art = kinArt(k); if (art.indexOf('man_') === 0) fr = fr === 'down' ? 'down' : fr === 'atk' ? 'atk' : 'mad';
-    items.push({ d: gx + gy + 0.1, f: () => { isoFeet(c, p.x, p.y, 'us'); const s = isoStand(c, art, p.x, p.y, { frame: fr, flip: true, tint: dm && dm.kinFlash[k.id] > t ? 'white' : undefined }); if (U.sel === k.id) { c.strokeStyle = '#f2c25a'; c.lineWidth = 1.5; c.strokeRect(s.x - 1, s.y - 1, 16 * ISO.z + 2, 16 * ISO.z + 2); }
+    items.push({ d: gx + gy + 0.1, f: () => { isoFeet(c, p.x, p.y, 'us'); const s = isoStand(c, art, p.x, p.y, { frame: fr, flip: (foe ? (foe.gx - foe.gy) >= (tl[0] - tl[1]) : true) !== (art.indexOf('man_') === 0), tint: dm && dm.kinFlash[k.id] > t ? 'white' : undefined }); if (U.sel === k.id) { c.strokeStyle = '#f2c25a'; c.lineWidth = 1.5; c.strokeRect(s.x - 1, s.y - 1, 16 * ISO.z + 2, 16 * ISO.z + 2); }
       if (hp < k.mhp) hpBarW(c, s.x + 2 * ISO.z, s.y - 3, 12 * ISO.z, hp / k.mhp);
       if (!raid && k.st === 'ok' && (k.id + Math.floor(t / 4000)) % 5 === 0) ART.draw(c, 'ic_zzz', s.x + 10 * ISO.z, s.y - 6 * ISO.z, { scale: ISO.z * 0.75 });
       if (dm && dm.kinNom[k.id] > t) ART.draw(c, 'fx_nom', s.x + 9 * ISO.z, s.y + 2 * ISO.z, { scale: ISO.z * 0.75, frame: tk % 2 ? 'f1' : 'f0' }); } });
@@ -11044,9 +11046,13 @@ function isoPaint(c, t, W, H, dpr) {
       if (dd <= sp) { m.gx = tg[0]; m.gy = tg[1]; if (m.tp && m.tp.length) m.tp.shift(); } else { m.gx += dx / dd * sp; m.gy += dy / dd * sp; }
       if (m.gone) return; let a = 1; if (m.fade) { a = Math.max(0, 1 - (t - m.fade) / 900); if (a <= 0) { m.gone = 1; return; } }
       const p = iwp(m.gx, m.gy), moving = m.tp && m.tp.length;
+      // 보는 쪽: 걸을 때는 가는 쪽, 멈추면 마지막으로 가던 쪽, 싸울 때는 맞선 권속 쪽 (사람 그림은 오른쪽을 본다. 뒤집으면 왼쪽)
+      if (dd > 0.001) m.fl = dx < 0 || dy > 0;
+      let mfl = !!m.fl; const mpr = raid && G.raid.pairs && G.raid.pairs.find(q => q.x === m.id);
+      if (mpr && !moving) { const kq = D.kinById(G, mpr.q), kt = kq ? isoKinTile(G, M, kq) : (M.cells.b ? [M.cells.b.x0 + 1, M.cells.b.y0 + 1] : null); if (kt) mfl = (kt[0] - kt[1]) < (m.gx - m.gy); }
       const fr = m.st === 'down' || m.st === 'cap' ? 'down' : m.st === 'mad' ? 'mad' : m.atk > t ? 'atk' : m.hurt > t ? 'hurt' : (moving ? (Math.floor(t / 180 + m.n) % 2 ? 'walk1' : 'walk0') : 'walk0');
       items.push({ d: m.gx + m.gy + 0.15, f: () => { c.save(); c.globalAlpha = a; isoFeet(c, p.x, p.y, m.st === 'in' ? 'them' : null);
-        const s = isoStand(c, D.MAN[m.cls].art, p.x, p.y, { frame: fr, flip: dx < 0 || dy > 0, tint: m.flash > t ? 'white' : undefined });
+        const s = isoStand(c, D.MAN[m.cls].art, p.x, p.y, { frame: fr, flip: mfl, tint: m.flash > t ? 'white' : undefined });
         if (dm.leader === m.id) ART.draw(c, 'mk_leader', s.x + 1, s.y - 5 * ISO.z, { scale: ISO.z * 0.75 }); else if (dm.scout === m.id) ART.draw(c, 'mk_scout', s.x + 1, s.y - 5 * ISO.z, { scale: ISO.z * 0.75 });
         if (m.st === 'in' && m.hp < m.mhp) hpBarW(c, s.x + 2 * ISO.z, s.y - 3, 12 * ISO.z, m.hp / m.mhp);
         if (m.st === 'down') ART.draw(c, 'ic_bone', s.x + 8 * ISO.z, s.y + 10 * ISO.z, { scale: ISO.z * 0.75 });
@@ -11102,11 +11108,11 @@ function isoBoxPaint(c, t, W, H) {
   if (A.side === 'boss') { aArt = 'boss' + G.bossStage; aHp = dm.bossHp; aMax = D.bossSt(G).mhp; aFr = aHp <= 0 ? 'sleep' : dm.bossHurt > now ? 'hurt' : (Math.floor(t / 500) % 2 ? 'idle1' : 'idle0'); }
   else { const k = D.kinById(G, A.id) || B.aKin; if (k) B.aKin = k; aArt = k ? kinArt(k) : 'kin_brood_b'; aHp = dm.kinHp[A.id] != null ? dm.kinHp[A.id] : 0; aMax = k ? k.mhp : 1; aFr = aHp <= 0 ? 'down' : dm.kinAtk[A.id] > now ? 'atk' : dm.kinHurt[A.id] > now ? 'hurt' : (Math.floor(t / 500) % 2 ? 'idle1' : 'idle0'); if (aArt.indexOf('man_') === 0) aFr = aFr === 'down' ? 'down' : 'mad'; }
   const asz = ART.size(aArt), asc = Math.max(2, Math.floor(48 / Math.max(asz.w, asz.h)));
-  ART.draw(c, aArt, ax, y + bh - 22 - asz.h * asc + 2, { scale: asc, frame: aFr, flip: true, tint: A.side === 'kin' && dm.kinFlash[A.id] > now ? 'white' : undefined });
+  ART.draw(c, aArt, ax, y + bh - 22 - asz.h * asc + 2, { scale: asc, frame: aFr, flip: aArt.indexOf('man_') !== 0, tint: A.side === 'kin' && dm.kinFlash[A.id] > now ? 'white' : undefined });
   hpBarW(c, x + 10, y + 10, bw / 2 - 16, aHp / Math.max(1, aMax));
   const m = dm.men[Z.id];
   if (m) { const fr = m.st === 'down' || m.st === 'cap' || m.hp <= 0 ? 'down' : m.st === 'mad' ? 'mad' : m.atk > now ? 'atk' : m.hurt > now ? 'hurt' : (Math.floor(t / 450) % 2 ? 'walk1' : 'walk0');
-    ART.draw(c, D.MAN[m.cls].art, bx, fy + 2, { scale: sc, frame: fr, tint: m.flash > now ? 'white' : undefined }); hpBarW(c, x + bw / 2 + 6, y + 10, bw / 2 - 16, m.hp / m.mhp);
+    ART.draw(c, D.MAN[m.cls].art, bx, fy + 2, { scale: sc, frame: fr, flip: true, tint: m.flash > now ? 'white' : undefined }); hpBarW(c, x + bw / 2 + 6, y + 10, bw / 2 - 16, m.hp / m.mhp);
     if (fr === 'down') ART.draw(c, 'ic_bone', bx + 20, y + bh - 30, { scale: 2 });
     if (m.rank > 0) ART.draw(c, 'rank' + Math.min(5, m.rank), bx + 21, fy - 6, { scale: 2 }); }
   if (aHp <= 0 && A.side === 'kin') ART.draw(c, 'ic_bone', ax + 18, y + bh - 30, { scale: 2 });
