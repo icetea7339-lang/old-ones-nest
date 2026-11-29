@@ -2259,7 +2259,7 @@ function feedDraw(now) {
   c.fillStyle = P.top || '#060404'; c.fillRect(0, 0, CW, H); spr(c, 'bg_feed', ox, y0, Kf, 'base');
   // 살덩이는 본 화면의 두 배 (시기 1: 6 → 12, 시기 2 · 3: 4 → 8)
   const fl = fleshId(F.stage), [fw, fh] = size(fl), fsc = F.stage === 1 ? 12 : 8, footY = y0 + P.flesh.y * Kf, fx = ox + P.flesh.x * Kf - fw * fsc / 2, fy = footY - fh * fsc;
-  const t = now - F.t0, i = Math.min(F.list.length - 1, Math.floor(t / per)), it = F.list[i], lt = t - i * per;
+  const t = Math.max(0, now - F.t0), i = Math.max(0, Math.min(F.list.length - 1, Math.floor(t / per))), it = F.list[i] || { line: '', off: 'off_fur', w: 1, react: 'eat' }, lt = t - i * per;
   let fr = Math.floor(now / 700) % 2 ? 'idle1' : 'idle0', item = null;
   if (!F.done && t < F.list.length * per) {
     if (!F.said[i]) { F.said[i] = 1; $('fl-fline').innerHTML = `<span>${esc(it.line)}</span><small>${i + 1} / ${F.list.length}</small>`; }
