@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>살덩이 — 시험판</title>
+<style>
+:root { color-scheme: dark; --bg: #0d0a0c; --panel: #1a1416; --line: #3a2c30; --ink: #e8dcd6; --dim: #9a8a86; --gold: #d9b25f; --red: #c8574f; --flesh: #b56a6a; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; overflow: hidden; touch-action: manipulation; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; }
+#top { display: flex; gap: 6px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.st { flex: 1; text-align: center; line-height: 1.2; }
+.st small { display: block; font-size: 12px; color: var(--dim); }
+.st b { font-size: 18px; }
+.st.bad b { color: var(--red); }
+#scene { flex: 1 1 auto; min-height: 150px; position: relative; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#grow { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 8px; background: #241a1c; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+#grow i { display: block; height: 100%; background: var(--flesh); width: 0; transition: width .5s; }
+#log { padding: 10px 12px; min-height: 66px; font-size: 15px; line-height: 1.5; background: var(--panel); border-top: 1px solid var(--line); }
+#log small { color: var(--dim); display: block; font-size: 13px; }
+#btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--panel); }
+button { font: inherit; color: var(--ink); background: #2a2023; border: 1px solid var(--line); border-radius: 10px; min-height: 50px; font-size: 16px; font-weight: 700; padding: 6px 8px; }
+button small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
+button:disabled { opacity: .35; }
+button.pri { background: #5a2f33; border-color: #7a4046; }
+button.wide { grid-column: 1 / -1; }
+#note { position: absolute; right: 10px; top: 10px; min-height: 36px; font-size: 14px; padding: 4px 12px; }
+#sheet { position: fixed; inset: 0; background: rgba(5,3,4,.72); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+#sheet.on { display: flex; }
+#box { width: 100%; max-width: 480px; max-height: 92%; overflow-y: auto; background: var(--panel); border-top: 2px solid var(--line); border-radius: 16px 16px 0 0; padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); }
+#box h2 { margin: 0 0 8px; font-size: 18px; }
+#box h2 small { font-size: 13px; color: var(--dim); font-weight: 400; margin-left: 8px; }
+#box p { margin: 0 0 10px; font-size: 16px; line-height: 1.6; }
+#box p.dim { color: var(--dim); font-size: 14px; }
+#box p.res { border-left: 3px solid var(--line); padding-left: 10px; }
+#box p.res.ok { border-color: var(--gold); }
+#box p.res.no { border-color: var(--red); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.row.one { grid-template-columns: 1fr; }
+.dice { display: flex; gap: 8px; justify-content: center; margin: 12px 0; min-height: 52px; flex-wrap: wrap; }
+.die { width: 48px; height: 48px; border-radius: 9px; background: #e6dccf; color: #1a1416; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.die.hit { background: var(--gold); box-shadow: 0 0 12px rgba(217,178,95,.6); }
+.die.roll { animation: sh .12s infinite; }
+.d20 { width: 84px; height: 84px; margin: 12px auto; background: #2d1f38; color: #e8dcd6; border: 2px solid #6b4a8a; font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.d20.roll { animation: sh .12s infinite; }
+@keyframes sh { 0% { transform: translate(-2px, 1px) rotate(-4deg); } 50% { transform: translate(2px, -1px) rotate(4deg); } 100% { transform: translate(-1px, 2px) rotate(-2deg); } }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 10px; }
+td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
+th { color: var(--dim); font-weight: 400; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"></div>
+  <div id="scene"><canvas id="cv"></canvas><button id="note">수첩</button><div id="grow"><i></i></div></div>
+  <div id="log"></div>
+  <div id="btns"></div>
+</div>
+<div id="sheet"><div id="box"></div></div>
+<script>
+'use strict';
+// ---------- 자료 ----------
+const KINDS = { feather: '깃 달린 것', scale: '비늘 달린 것', fur: '털 달린 것' };
+const OLD = [
+  { id: 'sky', name: '깃을 고르는 것', like: 'feather', hate: 'scale', omen: ['지붕 위에 까마귀가 모여 앉아 오두막을 내려다봅니다.', '바람이 없는데 굴뚝이 웁니다. 높은 데서 부는 소리입니다.'], end: '살덩이가 지붕을 뚫고 올라갑니다. 하늘이 한 겹 벗겨집니다.' },
+  { id: 'deep', name: '젖은 데서 오는 것', like: 'scale', hate: 'fur', omen: ['마루 밑에서 물 고이는 소리가 납니다. 비는 오지 않았습니다.', '우물물이 짜졌습니다. 이웃은 아직 모릅니다.'], end: '살덩이가 바닥으로 스며듭니다. 강이 거꾸로 흐르기 시작합니다.' },
+  { id: 'burrow', name: '밑을 파는 것', like: 'fur', hate: 'feather', omen: ['밤새 벽 속에서 긁는 소리가 났습니다. 쥐보다 큽니다.', '마당의 흙이 아침마다 조금씩 꺼져 있습니다.'], end: '살덩이가 땅속으로 내려갑니다. 마을이 한 뼘 가라앉습니다.' },
+];
+const SK = { str: '힘', talk: '말', eye: '눈', faith: '믿음' };
+const PLACES = {
+  wood: { name: '숲', kind: 'feather', sub: '깃 · 다치기 쉽다', cards: [
+    { t: '덫에 까마귀가 걸려 있습니다. 아직 살아서 당신을 봅니다.', s: 'str', ok: ['목을 비틉니다. 아직 따뜻합니다.', { get: 1 }], no: ['부리에 손등이 찢깁니다.', { body: -1 }] },
+    { t: '둥지가 낮은 가지에 있습니다. 어미는 없습니다.', s: 'eye', ok: ['새끼 둘을 주머니에 넣습니다.', { get: 2 }], no: ['가지가 부러집니다. 한참 누워 있었습니다.', { body: -1 }] },
+    { t: '사냥꾼이 불을 피우고 있습니다. 자루가 불룩합니다.', s: 'talk', ok: ['꿩 한 마리를 얻습니다. 그는 당신 눈을 피합니다.', { get: 1 }], no: ['그가 당신 얼굴을 오래 봅니다.', { clue: 1 }] },
+    { t: '숲이 조용합니다. 새가 모두 한쪽을 보고 앉아 있습니다. 오두막 쪽입니다.', s: 'faith', ok: ['가장 가까운 놈이 손에 내려앉습니다.', { get: 1 }], no: ['당신도 한참 그쪽을 봤습니다. 해가 졌습니다.', { mind: -1 }] },
+  ] },
+  river: { name: '강가', kind: 'scale', sub: '비늘 · 정신이 깎인다', cards: [
+    { t: '얕은 물에 잉어가 등을 내놓고 있습니다.', s: 'str', ok: ['맨손으로 건집니다.', { get: 1 }], no: ['미끄러져 허리까지 젖습니다.', { body: -1 }] },
+    { t: '통발이 하나 있습니다. 당신 것이 아닙니다.', s: 'eye', ok: ['메기 두 마리가 들어 있습니다.', { get: 2 }], no: ['통발 주인이 둑에 서 있었습니다.', { clue: 1 }] },
+    { t: '개구리가 웁니다. 울음이 말처럼 들립니다.', s: 'faith', ok: ['따라 부르니 한 마리가 걸어 나옵니다.', { get: 1 }], no: ['끝까지 들었습니다. 무슨 말인지 알 것 같습니다.', { mind: -1 }] },
+    { t: '빨래하던 아낙이 무얼 잡느냐고 묻습니다.', s: 'talk', ok: ['저녁거리라고 합니다. 붕어를 한 마리 얹어 줍니다.', { get: 1 }], no: ['대답이 길었습니다. 아낙이 빨래를 걷어 갑니다.', { clue: 1 }] },
+  ] },
+  alley: { name: '뒷골목', kind: 'fur', sub: '털 · 들키기 쉽다', cards: [
+    { t: '푸줏간 뒤에 쥐가 줄지어 다닙니다.', s: 'eye', ok: ['자루에 둘을 담습니다.', { get: 2 }], no: ['푸줏간 주인이 문을 엽니다. 자루가 꿈틀댑니다.', { clue: 1 }] },
+    { t: '고양이가 담 위에서 당신을 봅니다.', s: 'talk', ok: ['혀를 차니 내려옵니다.', { get: 1 }], no: ['할퀴고 달아납니다.', { body: -1 }] },
+    { t: '술 취한 남자가 골목에 누워 있습니다. 그 옆에 개가 있습니다.', s: 'str', ok: ['개를 데려갑니다. 남자는 깨지 않습니다.', { get: 2 }], no: ['개가 짖습니다. 오래 짖습니다.', { clue: 1 }] },
+    { t: '하수구 창살 아래에서 무언가 당신 이름을 부릅니다.', s: 'faith', ok: ['대답하니 쥐들이 올라옵니다.', { get: 2 }], no: ['대답하지 않았습니다. 집에 올 때까지 따라왔습니다.', { mind: -1 }] },
+  ] },
+};
+// 신화 카드: d20 하나로 굴린다. f(G, r) → [글, 바뀌는 것]
+const MYTHOS = [
+  { n: '발소리', f: (G, r) => r <= 7 ? ['이웃이 오두막 앞에서 멈춥니다. 창으로 들여다봅니다.', { clue: 1 }] : ['이웃이 오두막 앞을 지나갑니다.', {}] },
+  { n: '허기', f: (G, r) => G.fedTonight ? ['살덩이가 조용합니다. 배가 부른 모양입니다.', {}] : r <= 10 ? ['살덩이가 밤새 벽을 긁습니다. 잠을 못 잤습니다.', { mind: -1 }] : ['살덩이가 벽을 긁다 맙니다.', {}] },
+  { n: '징조', f: (G, r) => [OLD[G.old].omen[0], { hint: 0 }] },
+  { n: '소문', f: (G, r) => G.clue >= 1 && r <= 8 ? ['장터에서 짐승이 사라진다는 말이 돕니다. 누군가 당신 이름을 댑니다.', { clue: 1 }] : ['장터에서 짐승이 사라진다는 말이 돕니다. 말뿐입니다.', {}] },
+  { n: '꿈', f: (G, r) => r <= 6 ? ['꿈에 그것이 나왔습니다. 깨어서도 한참 그 안에 있었습니다.', { mind: -1 }] : r >= 16 ? ['꿈에 그것이 나왔습니다. 편안했습니다.', { mind: 1 }] : ['꿈을 꿨는데 기억나지 않습니다.', {}] },
+  { n: '조용한 밤', f: (G, r) => r === 1 ? ['아무 일도 없습니다. 그게 이상합니다.', { mind: -1 }] : ['아무 일도 없습니다.', {}] },
+  { n: '비', f: (G, r) => r >= 10 && G.clue > 0 ? ['비가 옵니다. 마당의 흔적이 씻겨 내려갑니다.', { clue: -1 }] : ['비가 옵니다. 지붕이 샙니다.', {}] },
+  { n: '자람', f: (G, r) => r >= 12 ? ['살덩이가 밤사이 혼자 자랐습니다.', { grow: 1 }] : r <= 3 ? ['살덩이가 무언가를 뱉어 놓았습니다. 이웃집 닭입니다.', { clue: 1 }] : ['살덩이가 밤새 숨을 쉽니다.', {}] },
+  { n: '순찰', f: (G, r) => G.wentAlley && r <= 10 ? ['등불 든 사람이 골목을 돕니다. 당신이 다녀간 자리에서 멈춥니다.', { clue: 1 }] : ['등불 든 사람이 골목을 돕니다.', {}] },
+  { n: '징조', f: (G, r) => [OLD[G.old].omen[1], { hint: 1 }] },
+];
+const GOAL = 10, CLUE_MAX = 3, KEY = 'flesh.v0';
+// ---------- 상태 ----------
+let G = null, T = 0;
+const rnd = n => Math.floor(Math.random() * n);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function newGame() {
+  G = { night: 1, act: 2, body: 4, mind: 4, clue: 0, grow: 0, bag: [], old: rnd(OLD.length), sk: { str: 2, talk: 1, eye: 2, faith: 3 }, deck: shuffle(MYTHOS.map((_, i) => i)), used: { wood: [], river: [], alley: [] }, notes: [], fed: { feather: 0, scale: 0, fur: 0 }, fedTonight: false, wentAlley: false, unfed: 0, phase: 'act', gulp: 0, end: null, seenIntro: false, say: ['하늘에서 떨어진 것을 주웠습니다. 주먹만 하고 따뜻합니다.', '숨을 쉽니다. 배가 고픈 것 같습니다.'] };
+  save();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* 저장이 막힌 곳 */ } }
+function load() { try { const s = localStorage.getItem(KEY); if (s) { const g = JSON.parse(s); if (g && g.sk && g.deck) return g; } } catch (e) { /* 없음 */ } return null; }
+const $ = id => document.getElementById(id);
+function apply(e) {
+  if (!e) return;
+  if (e.get) for (let i = 0; i < e.get; i++) G.bag.push(e.kind);
+  if (e.body) G.body = Math.max(0, Math.min(4, G.body + e.body));
+  if (e.mind) G.mind = Math.max(0, Math.min(4, G.mind + e.mind));
+  if (e.clue) G.clue = Math.max(0, Math.min(CLUE_MAX, G.clue + e.clue));
+  if (e.grow) G.grow = Math.max(0, G.grow + e.grow);
+  if (e.hint != null) note('징조: ' + OLD[G.old].omen[e.hint]);
+}
+function note(s) { if (G.notes.indexOf(s) < 0) G.notes.push(s); }
+function effTxt(e) {
+  const o = [];
+  if (e.get) o.push('제물 +' + e.get);
+  if (e.body) o.push('몸 ' + (e.body > 0 ? '+' : '−') + Math.abs(e.body));
+  if (e.mind) o.push('정신 ' + (e.mind > 0 ? '+' : '−') + Math.abs(e.mind));
+  if (e.clue) o.push('단서 ' + (e.clue > 0 ? '+' : '−') + Math.abs(e.clue));
+  if (e.grow) o.push('자람 +' + e.grow);
+  if (e.hint != null) o.push('수첩에 적었습니다');
+  return o.join(' · ');
+}
+function checkEnd() {
+  if (G.end) return true;
+  if (G.clue >= CLUE_MAX) G.end = 'burn';
+  else if (G.body <= 0) G.end = 'body';
+  else if (G.mind <= 0) G.end = 'mind';
+  else if (G.grow >= GOAL) G.end = 'win';
+  if (G.end) { save(); endSheet(); return true; }
+  return false;
+}
+// ---------- 화면 ----------
+function draw() {
+  $('top').innerHTML = `<div class="st"><small>밤</small><b>${G.night}</b></div><div class="st${G.body <= 1 ? ' bad' : ''}"><small>몸</small><b>${G.body}</b></div><div class="st${G.mind <= 1 ? ' bad' : ''}"><small>정신</small><b>${G.mind}</b></div><div class="st${G.clue >= 2 ? ' bad' : ''}"><small>단서</small><b>${G.clue}/${CLUE_MAX}</b></div><div class="st"><small>제물</small><b>${G.bag.length}</b></div>`;
+  $('grow').firstChild.style.width = Math.min(100, G.grow / GOAL * 100) + '%';
+  $('log').innerHTML = G.say.map((s, i) => i ? '<small>' + s + '</small>' : s).join('');
+  const b = $('btns');
+  if (G.end) { b.innerHTML = '<button class="pri wide" data-a="again">처음부터</button>'; return; }
+  if (G.phase === 'act' && G.act > 0) {
+    b.innerHTML = `<button data-a="out">나간다<small>사냥하러</small></button><button data-a="feed" ${G.bag.length ? '' : 'disabled'}>먹인다<small>제물 ${G.bag.length}</small></button><button data-a="rest">쉰다<small>몸 +1 · 정신 +1</small></button><button data-a="clean" ${G.clue ? '' : 'disabled'}>지운다<small>단서 −1 · 눈 굴림</small></button><button class="wide" data-a="night">밤을 넘긴다<small>남은 행동 ${G.act}</small></button>`;
+  } else b.innerHTML = '<button class="pri wide" data-a="night">밤을 넘긴다<small>신화 단계</small></button>';
+}
+function open(html) { $('box').innerHTML = html; $('sheet').classList.add('on'); $('box').scrollTop = 0; }
+function close() { $('sheet').classList.remove('on'); $('box').innerHTML = ''; draw(); }
+function spend() { G.act--; save(); }
+// 주사위 여러 개: 5·6 이 성공. 하나만 나오면 된다
+function rollPool(n) { const d = []; for (let i = 0; i < n; i++) d.push(1 + rnd(6)); return d; }
+function test(title, text, skill, onOk, onNo) {
+  const n = G.sk[skill]; let pushed = false;
+  const head = `<h2>${title}<small>${SK[skill]} · 주사위 ${n}개</small></h2><p>${text}</p>`;
+  const show = (dice, rolling) => `<div class="dice">${dice.map(v => `<div class="die${rolling ? ' roll' : v >= 5 ? ' hit' : ''}">${rolling ? '·' : v}</div>`).join('')}</div>`;
+  const ask = () => { open(head + show(new Array(n).fill(0), true).replace(/ roll/g, '') + `<p class="dim">5나 6이 하나라도 나오면 됩니다.</p><div class="row one"><button class="pri" data-r="go">굴린다</button></div>`); bind(); };
+  const go = () => {
+    const dice = rollPool(n);
+    open(head + show(dice, true));
+    setTimeout(() => {
+      const ok = dice.some(v => v >= 5);
+      if (ok) { const r = onOk(); open(head + show(dice) + `<p class="res ok">${r[0]}</p><p class="dim">${r[1]}</p><div class="row one"><button class="pri" data-r="done">닫기</button></div>`); }
+      else if (!pushed && G.mind > 1) open(head + show(dice) + `<p class="dim">실패했습니다. 정신 1을 걸고 한 번 더 굴릴 수 있습니다. 또 실패하면 두 배로 치릅니다.</p><div class="row"><button data-r="push">밀어붙인다<small>정신 −1</small></button><button data-r="give">물러난다</button></div>`);
+      else { const r = onNo(pushed); open(head + show(dice) + `<p class="res no">${r[0]}</p><p class="dim">${r[1]}</p><div class="row one"><button class="pri" data-r="done">닫기</button></div>`); }
+      bind();
+    }, 650);
+  };
+  const bind = () => { $('box').querySelectorAll('[data-r]').forEach(b => { b.onclick = () => { const k = b.dataset.r; if (k === 'go') return go(); if (k === 'push') { pushed = true; G.mind--; draw(); return go(); } if (k === 'give') { const r = onNo(false); open(head + `<p class="res no">${r[0]}</p><p class="dim">${r[1]}</p><div class="row one"><button class="pri" data-r="done">닫기</button></div>`); return bind(); } if (k === 'done') { save(); close(); checkEnd(); } }; }); };
+  ask();
+}
+function goOut() {
+  open(`<h2>어디로 갑니까</h2>` + Object.keys(PLACES).map(k => `<div class="row one"><button data-p="${k}">${PLACES[k].name}<small>${PLACES[k].sub}</small></button></div>`).join('') + `<div class="row one"><button data-p="">그만둔다</button></div>`);
+  $('box').querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { const k = b.dataset.p; if (!k) return close(); hunt(k); }; });
+}
+function hunt(k) {
+  const P = PLACES[k]; if (G.used[k].length >= P.cards.length) G.used[k] = [];
+  let i; do { i = rnd(P.cards.length); } while (G.used[k].indexOf(i) >= 0); G.used[k].push(i);
+  const c = P.cards[i]; spend(); if (k === 'alley') G.wentAlley = true;
+  test(P.name, c.t, c.s, () => { const e = Object.assign({ kind: P.kind }, c.ok[1]); apply(e); G.say = [c.ok[0], effTxt(e)]; return [c.ok[0], effTxt(e)]; },
+    pushed => { const e = Object.assign({}, c.no[1]); if (pushed) for (const q in e) e[q] *= 2; apply(e); G.say = [c.no[0], effTxt(e)]; return [c.no[0], effTxt(e) + (pushed ? ' (밀어붙인 값)' : '')]; });
+}
+function feed() {
+  const O = OLD[G.old], lines = []; let add = 0; spend();
+  const cnt = {}; G.bag.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; });
+  Object.keys(cnt).forEach(k => { G.fed[k] += cnt[k];
+    if (k === O.like) { add += cnt[k] * 2; lines.push(KINDS[k] + ': 뼈까지 삼킵니다. 조금 뒤 몸이 불어납니다.'); note(KINDS[k] + '을 먹였을 때: 뼈까지 삼켰다'); }
+    else if (k === O.hate) { lines.push(KINDS[k] + ': 한참 물고 있다가 뱉습니다.'); note(KINDS[k] + '을 먹였을 때: 뱉었다'); }
+    else { add += cnt[k]; lines.push(KINDS[k] + ': 받아먹습니다.'); note(KINDS[k] + '을 먹였을 때: 받아먹었다'); } });
+  G.bag = []; G.grow += add; G.fedTonight = true; G.gulp = performance.now(); G.say = [lines[0], add ? '자람 +' + add : '자라지 않았습니다']; save();
+  open(`<h2>먹인다</h2>` + lines.map(l => `<p class="res ${/뱉/.test(l) ? 'no' : 'ok'}">${l}</p>`).join('') + `<p class="dim">${add ? '자람 +' + add : '자라지 않았습니다'} · 수첩에 적었습니다</p><div class="row one"><button class="pri" id="x">닫기</button></div>`);
+  $('x').onclick = () => { close(); checkEnd(); };
+}
+function rest() { spend(); apply({ body: 1, mind: 1 }); G.say = ['문을 잠그고 눕습니다. 옆에서 그것이 숨을 쉽니다.', '몸 +1 · 정신 +1']; save(); draw(); }
+function clean() {
+  spend();
+  test('흔적을 지운다', '마당의 깃과 뼈를 묻고, 문지방의 얼룩을 닦습니다.', 'eye', () => { apply({ clue: -1 }); G.say = ['깨끗합니다. 처음부터 아무 일도 없던 것 같습니다.', '단서 −1']; return G.say; },
+    pushed => { const e = pushed ? { clue: 1 } : {}; apply(e); G.say = [pushed ? '삽 소리에 이웃이 내다봅니다.' : '닦아도 자국이 남습니다.', pushed ? '단서 +1' : '바뀐 것 없음']; return G.say; });
+}
+function mythos() {
+  if (!G.deck.length) G.deck = shuffle(MYTHOS.map((_, i) => i));
+  const c = MYTHOS[G.deck.pop()]; G.phase = 'mythos';
+  open(`<h2>신화 단계<small>${G.night}번째 밤</small></h2><p class="dim">카드 한 장이 뒤집힙니다: 「${c.n}」. 스무 면 주사위를 굴립니다. 낮을수록 나쁩니다.</p><div class="d20" id="d20">?</div><div class="row one"><button class="pri" id="mr">굴린다</button></div>`);
+  $('mr').onclick = () => {
+    const r = 1 + rnd(20), d = $('d20'); d.classList.add('roll'); $('mr').disabled = true; let n = 0;
+    const iv = setInterval(() => { d.textContent = 1 + rnd(20); if (++n > 6) { clearInterval(iv); d.classList.remove('roll'); d.textContent = r;
+      const out = c.f(G, r); apply(out[1]);
+      // 이틀 내리 굶기면 줄어든다
+      let extra = ''; if (!G.fedTonight) { G.unfed++; if (G.unfed >= 2 && G.grow > 0) { G.grow--; G.unfed = 0; extra = '이틀을 굶겼습니다. 살덩이가 조금 줄었습니다.'; } } else G.unfed = 0;
+      const bad = out[1].clue > 0 || out[1].mind < 0;
+      $('box').insertAdjacentHTML('beforeend', `<p class="res ${bad ? 'no' : 'ok'}" style="margin-top:12px">${out[0]}</p><p class="dim">${effTxt(out[1]) || '바뀐 것 없음'}</p>${extra ? `<p class="res no">${extra}</p>` : ''}<div class="row one"><button class="pri" id="mx">다음 밤</button></div>`);
+      $('mr').parentNode.remove();
+      $('mx').onclick = () => { G.say = [out[0], extra || effTxt(out[1]) || (G.night + 1) + '번째 밤입니다.']; G.night++; G.act = 2; G.phase = 'act'; G.fedTonight = false; G.wentAlley = false; save(); close(); checkEnd(); };
+    } }, 90);
+  };
+}
+function notebook() {
+  const rows = OLD.map(o => `<tr><td><b>${o.name}</b></td><td>${KINDS[o.like]}을 반긴다<br>${KINDS[o.hate]}을 꺼린다</td></tr>`).join('');
+  open(`<h2>수첩</h2><p class="dim">이것이 무엇인지 아직 모릅니다. 셋 중 하나입니다.</p><table><tr><th>이름</th><th>전해지는 말</th></tr>${rows}</table><h2>적어 둔 것</h2>${G.notes.length ? G.notes.map(n => `<p class="res">${n}</p>`).join('') : '<p class="dim">아직 없습니다. 먹여 보거나 징조를 기다리세요.</p>'}<div class="row one"><button class="pri" id="x">닫기</button></div>`);
+  $('x').onclick = close;
+}
+function intro() {
+  const P = ['어느 밤, 하늘에서 살덩이 하나가 떨어졌습니다. 당신만 봤습니다.', '밤마다 두 번 움직입니다. 나가서 잡아 오고, 먹이고, 쉬고, 흔적을 지웁니다. 일은 주사위 여러 개로 굴립니다. 5나 6이 하나만 나오면 됩니다.', '밤이 끝나면 신화 단계가 옵니다. 스무 면 주사위 하나가 그 밤을 정합니다. 단서가 셋 모이면 사람들이 찾아옵니다. 그 전에 이것을 다 키우세요.']; let i = 0;
+  const show = () => { open(`<h2>살덩이<small>시험판 ${i + 1}/3</small></h2><p>${P[i]}</p><div class="row one"><button class="pri" id="x">${i < 2 ? '다음' : '시작합니다'}</button></div>`); $('x').onclick = () => { if (++i < 3) show(); else { G.seenIntro = true; save(); close(); } }; };
+  show();
+}
+function endSheet() {
+  const O = OLD[G.old], tot = G.fed.feather + G.fed.scale + G.fed.fur, right = tot ? G.fed[O.like] / tot : 0; let h, body;
+  if (G.end === 'burn') { h = '불'; body = ['사람들이 횃불을 들고 왔습니다. 오두막부터 탔습니다. 당신은 그다음이었습니다.', '살덩이는 재 속에서 숨을 쉽니다. 누군가 또 주울 것입니다.']; }
+  else if (G.end === 'body') { h = '쓰러짐'; body = ['문지방에서 쓰러졌습니다. 일어나지 못했습니다.', '살덩이가 다가옵니다. 배가 고팠던 모양입니다.']; }
+  else if (G.end === 'mind') { h = '망상'; body = ['이제 그것의 말이 다 들립니다. 사람 말은 들리지 않습니다.', '이웃이 당신을 묻었습니다. 살아 있다고 말했지만 듣지 않았습니다.']; }
+  else { h = O.name; body = [O.end, right >= 0.6 ? '제대로 먹였습니다. 그것은 당신을 기억합니다. 좋은 일인지는 모릅니다.' : '잘못 먹였습니다. 그것은 뒤틀린 채 깨어났고, 맨 먼저 당신을 봅니다.']; }
+  open(`<h2>${h}<small>${G.night}번째 밤</small></h2>${body.map(s => `<p>${s}</p>`).join('')}<p class="dim">그것은 「${O.name}」이었습니다. ${KINDS[O.like]}을 반기고 ${KINDS[O.hate]}을 꺼립니다.</p><p class="dim">시험판은 여기까지입니다. 이교도 한 명, 장소 셋, 작은 짐승만 있습니다.</p><div class="row one"><button class="pri" id="x">처음부터</button></div>`);
+  $('x').onclick = () => { newGame(); close(); intro(); };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;
+  if (a === 'again') { newGame(); draw(); return intro(); }
+  if (G.end) return;
+  if (a === 'night') return mythos();
+  if (G.act <= 0) return;
+  if (a === 'out') return goOut(); if (a === 'feed') return feed(); if (a === 'rest') return rest(); if (a === 'clean') return clean();
+});
+$('note').onclick = () => { if (G && !G.end) notebook(); };
+// ---------- 그림: 지하실과 살덩이 (작게 그려 크게 늘린다. 처음에는 눈이 없다) ----------
+const cv = $('cv'), cx = cv.getContext('2d'), LW = 120, LH = 80;
+function paint(t) {
+  T = t; const r = $('scene').getBoundingClientRect(); const h = Math.max(40, Math.round(LW * r.height / Math.max(1, r.width)));
+  if (cv.width !== LW || cv.height !== h) { cv.width = LW; cv.height = h; }
+  const H = cv.height, fl = Math.round(H * 0.72);
+  cx.fillStyle = '#0d0a0c'; cx.fillRect(0, 0, LW, H);
+  // 벽의 널빤지와 바닥
+  for (let x = 0; x < LW; x += 12) { cx.fillStyle = (x / 12) % 2 ? '#17110f' : '#1b1412'; cx.fillRect(x, 0, 12, fl); }
+  cx.fillStyle = '#231a16'; cx.fillRect(0, fl, LW, H - fl); cx.fillStyle = '#1a1310'; for (let x = 0; x < LW; x += 9) cx.fillRect(x, fl + ((x / 9) % 2 ? 3 : 6), 6, 1);
+  // 촛불
+  const fk = Math.sin(t / 130) > 0.2 ? 1 : 0; cx.fillStyle = '#3a2c20'; cx.fillRect(14, fl - 9, 3, 9); cx.fillStyle = '#d9b25f'; cx.fillRect(15, fl - 12 - fk, 1, 3);
+  cx.fillStyle = 'rgba(217,178,95,.07)'; cx.beginPath(); cx.arc(15, fl - 10, 16 + fk, 0, 7); cx.fill();
+  // 살덩이
+  const g = Math.min(GOAL, G ? G.grow : 0), R = 5 + g * 1.5, bx = LW / 2 + 6, by = fl - R * 0.55, gulp = G && t - G.gulp < 600 ? Math.sin((t - G.gulp) / 600 * Math.PI) * 2 : 0, br = Math.sin(t / 900) * 0.6;
+  cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(bx, fl + 1, R * 1.1, 2.5, 0, 0, 7); cx.fill();
+  for (let y = -Math.ceil(R); y <= Math.ceil(R); y++) for (let x = -Math.ceil(R * 1.3); x <= Math.ceil(R * 1.3); x++) {
+    const a = Math.atan2(y, x), rr = (R + br + gulp) * (1 + 0.13 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 5 + t / 1400)), d = Math.hypot(x / 1.2, y / 0.85);
+    if (d > rr) continue; const edge = d > rr - 1.2, lit = y < -rr * 0.25 && x < 0;
+    cx.fillStyle = edge ? '#5e2f33' : lit ? '#c98282' : ((x * 7 + y * 13) & 7) === 0 ? '#8f4a4f' : '#b56a6a'; cx.fillRect(Math.round(bx + x), Math.round(by + y), 1, 1);
+  }
+  // 자라면 몸에 무언가 돋는다 (무엇인지에 따라 다르다)
+  if (G && g >= 4) { const k = OLD[G.old].like, n = Math.min(7, g - 2);
+    for (let i = 0; i < n; i++) { const a = -2.6 + i * 0.36, px = Math.round(bx + Math.cos(a) * R * 1.05), py = Math.round(by + Math.sin(a) * R * 0.78);
+      if (k === 'feather') { cx.fillStyle = '#241a1c'; cx.fillRect(px, py - 2, 1, 3); cx.fillRect(px + 1, py - 1, 1, 1); }
+      else if (k === 'scale') { cx.fillStyle = '#6fa89c'; cx.fillRect(px, py + 1, 2, 1); }
+      else { cx.fillStyle = '#3a2620'; cx.fillRect(px, py - 2, 1, 2); cx.fillRect(px - 1, py - 3, 1, 1); } } }
+  requestAnimationFrame(paint);
+}
+// ---------- 시작 ----------
+G = load(); if (!G) newGame();
+draw(); requestAnimationFrame(paint);
+if (G.end) endSheet(); else if (!G.seenIntro) intro();
+window.__flesh = { get G() { return G; }, newGame, draw };
+</script>
+</body>
+</html>
