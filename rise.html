@@ -234,16 +234,46 @@ span.nd.dp.on { border-style: solid; border-color: #6a3a7a; background: #6a3a7a;
 #rs-cgo, .cside > [data-e], #rs-later { position: sticky; bottom: 0; z-index: 2; }
 .chs { position: sticky; bottom: 50px; z-index: 2; background: rgba(36,30,26,.96); padding: 4px 0; }
 @media (orientation: portrait) { .cd .pic { height: 36px; } }
+/* 0.4.1 세로: 위는 두 줄, 지도는 화면 높이의 70% 이상, 아래 단추는 48px 한 줄, 소식은 한 줄.
+   지도 칸의 크기는 알림 · 아래 판 · 글 길이에 따라 바뀌지 않는다 (지도는 사람이 끌거나 키울 때만 움직인다) */
+#rs-stc { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: calc(13px * var(--fz)); color: var(--ink2); white-space: nowrap; overflow: hidden; }
+#rs-stc b { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+#rs-stc.on b { color: #6a3a7a; font-weight: 700; }
+@media (orientation: portrait) {
+  #rs-top { min-height: 44px; padding: 0 4px 0 8px; }
+  #rs-bars { padding: 0 8px 4px; }
+  #rs-bars .bar.star, #rs-bars .bx { display: none !important; }
+  #rs-btns button { min-height: 48px; height: 48px; }
+  #rs-news { min-height: 44px; height: 44px; }
+  #rs-news span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rs-news b { white-space: nowrap; }
+}
+@media (orientation: landscape) { #rs-stc { display: none; } }
+#rs-guide { position: absolute; top: 4px; left: 4px; right: 4px; z-index: 4; margin: 0; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+#rs-map:has(#rs-mode:not([hidden]):not(.bot)) #rs-guide { top: 56px; }
+#rs-city { max-height: 50%; }
+#rs-pickn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; background: #fbf6ea; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 170px; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+#rs-pickn p { margin: 0 2px 2px; font-size: calc(13px * var(--fz)); }
+#rs-pickn button { min-height: 44px; }
+/* 별 시계 글은 칸이 좁으면 날 수만, 더 좁으면 시계만 (글이 잘리지 않게) */
+#rs-stc { container-type: inline-size; }
+#rs-stc .n { display: none; }
+@container (max-width: 7.2em) { #rs-stc b { display: none; } #rs-stc .n { display: inline; } }
+@container (max-width: 3.6em) { #rs-stc .n { display: none; } }
+@media (orientation: portrait) { #rs-news { height: auto; } #rs-news span { overflow: hidden; text-overflow: clip; min-width: 0; } }
+/* 알림은 지도 위에 얇게 겹친다. 알림 밑의 도시도 누를 수 있게 닫기 단추만 누름을 받는다 */
+#rs-guide { pointer-events: none; }
+#rs-guide button { pointer-events: auto; }
+@media (orientation: portrait) { #rs-news span { line-height: 1.6; } }
 </style></head><body style="background: #e2d8c2; color: #2a2420">
 <div id="rs">
   <div id="rs-mapcol">
-    <div id="rs-map"><canvas id="rs-cv" role="img" aria-label="세계 지도"></canvas><div id="rs-mode" hidden><span id="rs-mt"></span><button id="rs-mx">그만둔다</button></div><div id="rs-city" hidden></div></div>
+    <div id="rs-map"><canvas id="rs-cv" role="img" aria-label="세계 지도"></canvas><div id="rs-mode" hidden><span id="rs-mt"></span><button id="rs-mx">그만둔다</button></div><div id="rs-city" hidden></div><div id="rs-guide" hidden><span id="rs-gt"></span><button id="rs-gx" aria-label="길잡이 닫기">✕</button></div><div id="rs-pickn" hidden></div></div>
     <button id="rs-news" aria-label="신문 기사. 누르면 스크랩북을 엽니다"><b id="rs-nd"></b><span id="rs-nt"></span></button>
   </div>
   <div id="rs-side">
-    <div id="rs-top"><div id="rs-date"></div><div id="rs-omen"></div><button id="rs-menu">메뉴</button></div>
+    <div id="rs-top"><div id="rs-date"></div><div id="rs-omen"></div><div id="rs-stc"></div><button id="rs-menu">메뉴</button></div>
     <div id="rs-bars"></div>
-    <div id="rs-guide" hidden><span id="rs-gt"></span><button id="rs-gx" aria-label="길잡이 닫기">✕</button></div>
     <div id="rs-btns"><button id="rs-b-evo">진화</button><button id="rs-b-old">옛것</button><button id="rs-b-inv">조사자</button><button id="rs-b-spd" class="pri">멈춤</button></div>
   </div>
 </div>
@@ -261,7 +291,9 @@ span.nd.dp.on { border-style: solid; border-color: #6a3a7a; background: #6a3a7a;
 'use strict';
 // ---------- 지역 ----------
 // ---------- 0.3: 무대는 남한 한 장. 지도는 620 x 860 의 그림 판 (경도 · 위도에서 옮기고 조금 벌려 놓음) ----------
-const WORLD = { w: 620, h: 860, wrap: 0, under: 150 };
+// 0.4.1: 화면에 그리는 판은 본토를 꽉 채우게 잘랐다 (x 170 부터 450 폭, 690 높이). 제주는 오른쪽 아래 네모 칸으로 옮겨 그린다.
+// 규칙이 재는 거리(걸리는 날)는 옮기기 전의 실제 자리(rx, ry)로 잰다
+const WORLD = { w: 450, h: 690, wrap: 0, under: 150, x0: 170, insets: [], via: {} };
 const LL = (lon, lat) => [Math.round((lon - 124.55) * 118), Math.round((38.75 - lat) * 150)];
 const REGIONS = ['수도권', '강원', '충청', '전라', '경상', '제주'];
 // ---------- 곳: 도시 스물넷 + 특별한 곳 여섯 ----------
@@ -326,6 +358,14 @@ const RIDGES = [
   [[128.0, 36.72], [127.6, 37.1], [127.4, 37.45]],
   [[126.4, 33.38], [126.55, 33.36], [126.7, 33.37]],
 ].map(p => p.map(q => LL(q[0], q[1])));
+// ---------- 0.4.1: 화면 자리. 실제 자리는 rx, ry 에 남긴다 ----------
+NODES.forEach(n => { n.rx = n.x; n.ry = n.y; });
+{ const mv = (id, poly, dx, dy) => { const n = NODES.find(q => q.id === id); n.x += dx; n.y += dy; LAND[poly] = LAND[poly].map(p => [p[0] + dx, p[1] + dy]); };
+  mv('jej', 1, 294, -171); mv('isl', 2, 21, 0);
+  WORLD.insets.push({ id: 'jej', x: 455, y: 598, w: 150, h: 74 }, { id: 'ulg', x: 580, y: 168, w: 38, h: 42 });
+  WORLD.via['mok-jej'] = [[207, 662], [262, 680]]; WORLD.via['mok-ysu'] = [[207, 662], [270, 673], [330, 642]]; WORLD.via['isl-gns'] = [[180, 300], [214, 362], [236, 410]]; WORLD.via['ysu-bus'] = [[384, 628], [425, 600], [478, 580]]; WORLD.via['bus-uls'] = [[552, 552], [584, 506]];
+  const X0 = WORLD.x0; NODES.forEach(n => { n.x -= X0; }); LAND.forEach(P => P.forEach(p => { p[0] -= X0; })); RIDGES.forEach(P => P.forEach(p => { p[0] -= X0; }));
+  WORLD.insets.forEach(b => { b.x -= X0; }); Object.keys(WORLD.via).forEach(k => WORLD.via[k].forEach(p => { p[0] -= X0; })); }
 // 이름 없는 왕의 판에서 짙게 물든 도시는 다른 이름으로 고쳐 쓰인다
 const ALT_NAMES = ['막이 오른 거리', '잿빛 고을', '이름 없는 성', '가면의 마을', '빈 객석', '박수 소리 나는 곳', '닫힌 무대', '왕의 뒤뜰', '꺼진 조명', '셋째 막', '첫째 막', '둘째 막', '무대 뒤 골목', '분장실', '막간', '커튼콜', '검은 객석', '가짜 왕궁', '종이 왕관', '대사 없는 거리', '빈 매표소', '붉은 휘장', '조명탑', '왕의 객석'];
 
@@ -1447,8 +1487,9 @@ const N = D.NODES, NN = N.length, ID = {}; N.forEach((n, i) => { ID[n.id] = i; }
 const CITY = N.map(n => !n.sp);
 // ---------- 길 ----------
 const WW = D.WORLD.w, WRAP = !!D.WORLD.wrap;
-const wdx = (a, b) => { const d = Math.abs(N[a].x - N[b].x); return WRAP && d > WW / 2 ? WW - d : d; };
-const dist = (a, b) => Math.hypot(wdx(a, b), N[a].y - N[b].y);
+// 거리는 실제 자리(rx, ry)로 잰다. 화면 자리(x, y)는 제주 · 섬마을처럼 옮겨 그린 곳이 있다
+const wdx = (a, b) => { const d = Math.abs(N[a].rx - N[b].rx); return WRAP && d > WW / 2 ? WW - d : d; };
+const dist = (a, b) => Math.hypot(wdx(a, b), N[a].ry - N[b].ry);
 const EDGES = [];
 Object.keys(D.ROADS).forEach(k => D.ROADS[k].forEach(s => { const [a, b] = s.split('-').map(x => ID[x]); if (a == null || b == null) throw new Error('길 ' + s); EDGES.push({ a, b, k, len: dist(a, b) }); }));
 const ADJ = N.map(() => []);
@@ -2388,7 +2429,7 @@ function bubXY(b, t) { const n = N[b.i]; return { x: sx(n.x), y: sy(n.y) - rr() 
 
 // ---------- 지도 손짓: 누르기 · 끌기 · 두 손가락으로 키우기 (1–3배) ----------
 const PT = new Map(); let gest = null;
-mapEl.addEventListener('pointerdown', e => { arm(); if (e.target.closest('#rs-guide, #rs-mode, #rs-city')) return; mapEl.setPointerCapture && mapEl.setPointerCapture(e.pointerId); PT.set(e.pointerId, { x: e.clientX, y: e.clientY });
+mapEl.addEventListener('pointerdown', e => { arm(); if (e.target.closest('#rs-guide, #rs-mode, #rs-city, #rs-pickn')) return; mapEl.setPointerCapture && mapEl.setPointerCapture(e.pointerId); PT.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (PT.size === 1) gest = { kind: 'tap', x0: e.clientX, y0: e.clientY, ox: U.ox, oy: U.oy };
   else if (PT.size === 2) { const [a, b] = Array.from(PT.values()); gest = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: U.z, ox: U.ox, oy: U.oy, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; } });
 mapEl.addEventListener('pointermove', e => { if (!PT.has(e.pointerId) || !gest) return; PT.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2397,6 +2438,8 @@ mapEl.addEventListener('pointermove', e => { if (!PT.has(e.pointerId) || !gest) 
   if (gest.kind === 'drag') { U.ox = gest.ox + e.clientX - gest.x0; U.oy = gest.oy + e.clientY - gest.y0; clampView(); } });
 const endPt = e => { if (!PT.has(e.pointerId)) return; PT.delete(e.pointerId); if (gest && gest.kind === 'tap' && e.type === 'pointerup') { const r = mapEl.getBoundingClientRect(); tapMap(e.clientX - r.left, e.clientY - r.top); } if (!PT.size) gest = null; else if (gest && gest.kind === 'pinch') gest = { kind: 'none' }; };
 mapEl.addEventListener('pointerup', endPt); mapEl.addEventListener('pointercancel', endPt);
+// 지도를 누른 뒤 새로 뜬 판의 단추가 같은 손가락에 눌리지 않게 (뒤따라오는 click 을 막는다)
+mapEl.addEventListener('touchend', e => { if (e.target === cv && e.cancelable) e.preventDefault(); }, { passive: false });
 mapEl.addEventListener('wheel', e => { e.preventDefault(); const r = mapEl.getBoundingClientRect(); zoomAt(e.clientX, e.clientY, U.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), { z0: U.z, ox: U.ox, oy: U.oy, mx: e.clientX, my: e.clientY, r }); }, { passive: false });
 function zoomAt(cx, cy, z, g) { const r = mapEl.getBoundingClientRect(), px = cx - r.left, py = cy - r.top, s0 = base() * g.z0; const wX = (px - U.W / 2 - g.ox) / s0 + WW / 2, wY = (py - U.H / 2 - g.oy) / (s0 * U.vs) + WH / 2;
   U.userZ = true; U.z = Math.max(1, Math.min(3, z)); const s1 = scl(); U.ox = px - U.W / 2 - (wX - WW / 2) * s1; U.oy = py - U.H / 2 - (wY - WH / 2) * s1 * U.vs; clampView(); }
@@ -2406,16 +2449,27 @@ function tapMap(X, Y) {
   const G = U.G; if (!G) return;
   if (G.stage === 'play' && !U.mode) { const t = performance.now(); const b = G.bub.find(q => { const p = bubXY(q, t); return Math.abs(p.x - X) <= 22 && Math.abs(p.y - Y) <= 19; }); if (b) { const v = R.pop(G, b.id); sfx('rpop'); toast('징조를 ◆' + v + ' 얻었습니다.'); U.fx.push({ i: b.i, t0: performance.now(), dur: 500, r: 18, col: C.flesh, w: 2 }); hud(); return; } }
   if (tapExtra(X, Y)) return;
-  if (U.mode === 'pick') { const i = hitNode(X, Y, 44, U.pickSet); if (i >= 0) { U.sel = i; city(); } return; }
-  if (U.mode === 'lure') { const i = hitNode(X, Y, 34); if (i >= 0) doLure(i); return; }
-  const i = hitNode(X, Y, 30); U.sel = i; U.selAp = 0; city();
+  if (U.mode === 'pick') { pickNode(X, Y, U.pickSet, i => { U.sel = i; city(); }); return; }
+  if (U.mode === 'lure') { pickNode(X, Y, null, doLure); return; }
+  if (!pickNode(X, Y, null, i => { U.sel = i; U.selAp = 0; city(); })) { U.sel = -1; U.selAp = 0; city(); }
 }
+// 0.4.1 누르기: 도시마다 잡는 범위는 가장 가까운 이웃까지 거리의 절반 (적어도 26px). 두세 곳이 비슷하게 가까우면 고름 판
+function tapRadius(i) { const X = sx(N[i].x), Y = sy(N[i].y); let m = 1e9; N.forEach((q, j) => { if (j !== i) m = Math.min(m, Math.hypot(sx(q.x) - X, sy(q.y) - Y)); }); return Math.max(26, m / 2); }
+function pickNode(X, Y, only, cb) { const C = []; N.forEach((n, i) => { if (only && !only[i]) return; const d = Math.hypot(sx(n.x) - X, sy(n.y) - Y); if (d <= tapRadius(i)) C.push({ i, d }); });
+  if (!C.length) return false; C.sort((a, b) => a.d - b.d); const amb = C.filter(c => c.d - C[0].d < 10).slice(0, 3);
+  if (amb.length > 1 && C[0].d > 6) { showPickN(amb.map(c => c.i), cb); return true; }
+  tapMark(C[0].i); cb(C[0].i); return true; }
+function tapMark(i) { U.fx.push({ i, t0: performance.now(), dur: 380, r: 12, col: C.ink, w: 2.5 }); }
+function showPickN(list, cb) { const el = $('rs-pickn'), t = performance.now(); U.pickCb = cb; list.forEach(i => flashCity(i, t));
+  el.innerHTML = '<p>어느 곳인가요?</p>' + list.map(i => '<button data-pn="' + i + '">' + esc(N[i].n) + '</button>').join('') + '<button data-pn="-1">그만둔다</button>'; el.hidden = false; }
+$('rs-pickn').addEventListener('click', e => { arm(); const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.pn, cb = U.pickCb; $('rs-pickn').hidden = true; U.pickCb = null; if (i >= 0 && cb) { tapMark(i); cb(i); } });
 
 // ---------- 위 띠: 날짜 · 징조 · 막대 셋 ----------
 // 깨어나는 조건: 다 찼으면 무엇을 해야 하는지로
 function condText(c) { return c.v >= c.need ? esc(c.label) + ' ' + c.need + '/' + c.need + ' 넘음 · 그대로 지키세요' : esc(c.label) + ' ' + c.v + '/' + c.need; }
 function hud() {
-  const G = U.G; if (!G) return;
+  const G = U.view || U.G; if (!G) return;
+  { const ss = starShort(G), el = $('rs-stc'); if (el.dataset.h !== ss.h) { el.dataset.h = ss.h; el.innerHTML = ss.h; } el.classList.toggle('on', ss.on); el.setAttribute('aria-label', el.textContent); }
   $('rs-date').textContent = G.day + '일째'; $('rs-omen').textContent = '◆ ' + G.omens; $('rs-omen').setAttribute('aria-label', '징조 ' + G.omens);
   const cells = 12, rv = G.rev, Rd = R.curRiddle(G), sp = Rd ? R.riddleP(G, Rd.i) : 1;
   const key = [Math.round(rv * 4), Math.round(G.alert), G.si, Math.round(sp * 100), G.meas.length, R.cond(G).v, U.land, G.day].join(',');
@@ -2431,20 +2485,22 @@ function hud() {
   $('rs-b-evo').disabled = G.stage !== 'play'; $('rs-b-inv').textContent = G.inv.length ? '조사자 ' + G.inv.length : '조사자';
 }
 // ---------- 신문 기사 한 줄 ----------
+// 한 줄에 다 들어가지 않으면 끝을 줄이고 「…」 (다 읽으려면 눌러서 스크랩북)
+function fitLine(el, text) { el.textContent = text; el.title = text; if (el.scrollWidth <= el.clientWidth + 1) return; let lo = 0, hi = text.length; while (lo < hi) { const m = (lo + hi + 1) >> 1; el.textContent = text.slice(0, m) + '…'; if (el.scrollWidth <= el.clientWidth + 1) lo = m; else hi = m - 1; } el.textContent = text.slice(0, lo) + '…'; }
 function ticker(force) {
-  const G = U.G; if (!G || !G.news.length) { $('rs-nt').textContent = '아직 신문에 실린 일이 없습니다.'; $('rs-nd').textContent = ''; return; }
+  const G = U.view || U.G; if (!G || !G.news.length) { $('rs-nt').textContent = '아직 신문에 실린 일이 없습니다.'; $('rs-nd').textContent = ''; return; }
   const now = performance.now(); let k = U.nlast ? G.news.indexOf(U.nlast) : -1; if (U.nlast && k < 0) k = G.news.length - 2;
   const nxt = G.news[k + 1]; if (!nxt) return; const big = G.news.slice(k + 1).find(n => n.big);
   if (!force && !big && now - U.nshow < 3500) return;
   const it = big && now - U.nshow < 3500 ? big : nxt; U.nlast = it; U.nshow = now;
-  $('rs-nd').textContent = (it.src ? it.src + ' · ' : '') + R.dateStr(it.d).replace(/^.*해 /, ''); $('rs-nt').textContent = corrupt(it.t, G.rev, it.d * 7 + it.t.length);
+  $('rs-nd').textContent = (it.src ? it.src + ' · ' : '') + R.dateStr(it.d).replace(/^.*해 /, ''); fitLine($('rs-nt'), corrupt(it.t, G.rev, it.d * 7 + it.t.length));
   const nb = $('rs-news'); nb.classList.remove('fresh'); void nb.offsetWidth; nb.classList.add('fresh');
 }
 // ---------- 길잡이 · 알림 ----------
 function guide(k, text) { if (META.guideOff || META.guide[k] || !U.G) return false; if (!$('rs-guide').hidden && U.gk && U.gk !== 'toast') return false; META.guide[k] = 1; saveMeta(); U.gk = k; $('rs-gt').textContent = text; $('rs-guide').hidden = false; clearTimeout(U.guideT); U.guideT = setTimeout(() => { if (U.gk === k) { $('rs-guide').hidden = true; U.gk = null; } }, 12000); return true; }
 function toast(text) { if (!$('rs-guide').hidden && U.gk !== 'toast') return; U.gk = 'toast'; $('rs-gt').textContent = text; $('rs-guide').hidden = false; clearTimeout(U.toastT); U.toastT = setTimeout(() => { if (U.gk === 'toast') $('rs-guide').hidden = true; }, 2400); }
 $('rs-gx').onclick = () => { $('rs-guide').hidden = true; U.gk = null; };
-function guides() { const G = U.G; if (!G || G.stage !== 'play') return; const side = U.land ? '오른쪽' : '아래';
+function guides() { const G = U.view || U.G; if (!G || G.stage !== 'play') return; const side = U.land ? '오른쪽' : '아래';
   if (G.day <= 1 && guide('start', '붉게 찬 원이 신도가 있는 곳입니다. ' + side + ' 「멈춤」 단추를 누르면 시간이 흐릅니다.')) return;
   if (G.bub.length && guide('bubble', '도시 위에 작은 표가 떴습니다. 눌러서 징조를 모으세요. 곧 사라집니다.')) return;
   if (G.omens >= 12 && guide('evo', '징조가 모였습니다. 「진화」에서 힘을 살 수 있습니다.')) return;
@@ -2476,7 +2532,7 @@ $('rs-city').addEventListener('click', e => { arm(); if (U.selAp && apClick(e)) 
 // ---------- 시간 ----------
 function held() { return !!(U.card || U.modal || U.mode || !U.G || U.G.stage !== 'play' || !$('rs-title').hidden); }
 function advance(days) {
-  const G = U.G; for (let k = 0; k < days; k++) { if (G.stage !== 'play' || U.card) break; R.step(G, 1); events(); }
+  const G = U.G; for (let k = 0; k < days; k++) { if (G.stage !== 'play' || U.card) break; if (!U.view) U.lastPre = JSON.stringify(G); R.step(G, 1); events(); }
   if (G.day - U.saveDay >= 10) save(); hud(); guides(); if (U.sel >= 0) city();
 }
 function tick(now) {
@@ -2487,7 +2543,7 @@ function tick(now) {
 }
 // 규칙이 쌓아 둔 큰 일을 꺼낸다: 지도 물결 · 화면 반응 · 카드 (자동 멈춤이 켜져 있으면)
 function events() {
-  const G = U.G; while (G.ev.length) { const e = G.ev.shift();
+  const G = U.G, nf = U.fx.length; while (G.ev.length) { const e = G.ev.shift();
     if (e.at != null && e.k !== 'boom') flashCity(e.at, performance.now());
     if (e.k === 'myth' && e.id === 'eclipse') U.eclipseT = performance.now() + 3000;
     if (e.k === 'boom') { let maxD = 0; e.list.forEach(o => { maxD = Math.max(maxD, o.d); U.fx.push({ i: o.i, t0: performance.now() + o.d * 220, dur: 900, r: 46, col: C.flesh, w: 4 }); }); sfx('rboom'); if (e.list.length < 3 && !calm()) shake(false); }
@@ -2504,7 +2560,11 @@ function events() {
       if (e.k === 'end' || META.auto) U.q.push(e); }
   }
   if (U.q.length && !U.card) nextCard();
+  // 주사위 카드가 굴러가는 동안에는 굴리기 전의 판(하루 전 · 누르기 전)을 보여 준다. 결과는 주사위가 멈춘 뒤에
+  if (!U.view && U.lastPre && ((U.card && U.card.dice && U.card.rolling) || U.q.some(diceEv))) { U.view = JSON.parse(U.lastPre); U.fxHold = U.fx.splice(nf); }
 }
+// 사람이 무엇을 누르기 직전의 판을 적어 둔다 (누른 결과로 주사위 카드가 뜨면 이것을 보여 준다)
+['pointerup', 'click'].forEach(k => document.addEventListener(k, () => { if (U.G && !U.view && U.G.stage === 'play') U.lastPre = JSON.stringify(U.G); }, true));
 function shake(big) { if (calm()) return; mapEl.classList.remove('shake'); void mapEl.offsetWidth; mapEl.classList.add('shake'); if (big) { const f = $('rs-flash'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
 function react() { shake(true); }
 
@@ -2518,7 +2578,13 @@ function showCard(o) {
     if (calm()) { T.show(o.dice.faces); o.rolling = false; reveal(o); } else setTimeout(go, U.test.fast ? 10 : 450); }
   else reveal(o);
 }
-function reveal(o) { if (o.hit != null) { const p = cardEl.querySelector('[data-r="' + o.hit + '"]'); if (p) p.classList.add('hit'); } if (o.after) $('rs-say').innerHTML = o.after; sayShow(); }
+// 주사위를 굴리는 카드가 될 일
+function diceEv(e) { return e.k === 'myth' || e.k === 'break' || e.k === 'duel'; }
+function reveal(o) { if (U.view && !U.q.some(diceEv)) thaw();
+   if (o.hit != null) { const p = cardEl.querySelector('[data-r="' + o.hit + '"]'); if (p) p.classList.add('hit'); } if (o.after) $('rs-say').innerHTML = o.after; sayShow(); }
+// 멈춰 둔 화면을 풀어 결과를 드러낸다: 지도 · 막대 · 소식 줄 · 미뤄 둔 물결
+function thaw() { U.view = null; const t = performance.now(); if (U.fxHold && U.fxHold.length) { const m = Math.min.apply(null, U.fxHold.map(f => f.t0)); U.fxHold.forEach(f => { f.t0 = t + (f.t0 - m); U.fx.push(f); }); } U.fxHold = null; U.barKey = ''; hud(); ticker(true); if (U.sel >= 0) city(); }
+function freezeNow() { if (!U.view && U.G) { U.view = JSON.parse(JSON.stringify(U.G)); U.fxHold = []; } }
 function sayShow() { const w = cardEl.querySelector('.cw'), sd = cardEl.querySelector('.cside'); for (const e of [w, sd]) if (e && e.scrollHeight > e.clientHeight + 1) e.scrollTop = e.scrollHeight; }
 cardEl.addEventListener('click', e => { arm(); const o = U.card; if (!o) return;
   if (o.rolling) { if (U.cup) U.cup.skip(); return; }
@@ -2528,7 +2594,7 @@ cardEl.addEventListener('click', e => { arm(); const o = U.card; if (!o) return;
   if (b.dataset.ch != null) return chooseEvent(+b.dataset.ch);
   if (b.dataset.e === 'shelf') { closeCard(true); openModal('shelf'); return; }
   if (b.dataset.e === 'title') { closeCard(true); title(); return; } });
-function closeCard(quiet) { const o = U.card; U.card = null; if (U.cup) U.cup.stop(); U.cup = null; cardEl.hidden = true; cardEl.innerHTML = ''; if (o && o.done) o.done(); if (U.q.length) return nextCard();
+function closeCard(quiet) { const o = U.card; U.card = null; if (U.cup) U.cup.stop(); U.cup = null; cardEl.hidden = true; cardEl.innerHTML = ''; if (o && o.done) o.done(); if (U.q.length) return nextCard(); if (U.view) thaw();
   if (U.G && U.G.stage === 'end' && !quiet) return title(); hud(); }
 function nextCard() { const e = U.q.shift(); if (!e) return; const o = cardFor(e); if (o) showCard(o); else if (U.q.length) nextCard(); }
 function cardFor(e) {
@@ -2607,13 +2673,13 @@ $('rs-modal').addEventListener('click', e => { arm(); const G = U.G, t = e.targe
     if (k === 'hide') { if (R.act(G, 'hide').ok) { toast('신도들이 숨었습니다. 경계가 내려갔습니다.'); save(); } return renderModal(); }
     if (k === 'night') { const v = G.inv.find(q => q.id === id), r = R.act(G, 'night', id); if (r.ok) { sfx('spell'); save(); if (r.out) { closeModal(); events(); } else { toast(v.name + ' 씨가 악몽을 꾸었습니다. 정신 ' + Math.round(r.mind) + '.'); renderModal(); } } return; }
     if (k === 'lure') { U.lureId = id; closeModal(); U.mode = 'lure'; $('rs-mode').classList.remove('bot'); $('rs-guide').hidden = true; U.gk = null; $('rs-mt').textContent = '어디로 꾈까요? 지도에서 곳을 누르세요.'; $('rs-mode').hidden = false; return; }
-    if (k === 'turn') { const v = G.inv.find(q => q.id === id), name = v ? v.name : '', r = R.act(G, 'turn', id); if (r.ok) { closeModal(); save(); diceCard('돌려세우기', name + ' 씨를 내 편으로', '<p>정신이 흔들린 조사자에게 다가갑니다. 육면체 셋에서 5·6 이 ' + r.need + '개 이상 나오면 내 편이 됩니다.</p>', r, '내 편이 되었습니다. 그가 있던 도시가 크게 물듭니다.', '실패했습니다. 그가 정신을 다잡았고 경계가 올랐습니다.'); } return; } }
+    if (k === 'turn') { const v = G.inv.find(q => q.id === id), name = v ? v.name : '', r = (freezeNow(), R.act(G, 'turn', id)); if (!r.ok) thaw(); if (r.ok) { closeModal(); save(); diceCard('돌려세우기', name + ' 씨를 내 편으로', '<p>정신이 흔들린 조사자에게 다가갑니다. 육면체 셋에서 5·6 이 ' + r.need + '개 이상 나오면 내 편이 됩니다.</p>', r, '내 편이 되었습니다. 그가 있던 도시가 크게 물듭니다.', '실패했습니다. 그가 정신을 다잡았고 경계가 올랐습니다.'); } return; } }
   if (t.dataset.opt) { const key = t.dataset.opt; META[key] = +t.dataset.v; saveMeta(); applyMeta(); resize(); return renderModal(); }
   if (t.dataset.m === 'guide') { META.guide = {}; META.guideOff = 0; saveMeta(); toast('길잡이를 처음부터 다시 보여 줍니다.'); return renderModal(); }
   if (t.dataset.m === 'shelf') { U.modal = 'shelf'; return renderModal(); }
   if (t.dataset.m === 'quit') { store.del(R.SAVE_KEY); closeModal(); U.G = null; return title(); }
 });
-function doLure(i) { const G = U.G, v = G.inv.find(q => q.id === U.lureId); U.mode = null; $('rs-mode').hidden = true; if (!v) return; const name = v.name, r = R.act(G, 'lure', U.lureId, i); if (!r.ok) return; save(); U.sel = -1; city();
+function doLure(i) { const G = U.G, v = G.inv.find(q => q.id === U.lureId); U.mode = null; $('rs-mode').hidden = true; if (!v) return; const name = v.name; freezeNow(); const r = R.act(G, 'lure', U.lureId, i); if (!r.ok) { thaw(); return; } save(); U.sel = -1; city();
   diceCard('꾐', name + ' 씨를 ' + N[i].n + R.ro(N[i].n), '<p>이상한 편지와 꿈으로 그를 다른 곳으로 이끕니다. 육면체 넷에서 5·6 이 ' + r.need + '개 이상 나오면 넘어갑니다.</p>', r, '꾐에 넘어갔습니다. 그는 이제 ' + N[i].n + R.ro(N[i].n) + ' 갑니다.', '그는 넘어가지 않았습니다. 경계가 조금 올랐습니다.'); }
 $('rs-mx').onclick = () => { arm(); if (U.mode === 'move') { U.mode = null; $('rs-mode').hidden = true; city(); return; } if (U.mode === 'lure') { U.mode = null; $('rs-mode').hidden = true; } else if (U.mode === 'pick') { store.del(R.SAVE_KEY); U.G = null; title(); } };
 function diceCard(k, h, tx, r, ok, no) { const hits = R.hits(r.faces); showCard({ k, h, tx, res: [['성공', ok.split('.')[0] + '.'], ['실패', no.split('.')[0] + '.']], dice: { kind: 'd6', faces: r.faces }, hit: r.win ? 0 : 1, say: '육면체를 굴립니다.', after: '5·6 이 ' + hits + '개 나왔습니다. ' + (r.win ? ok : no) }); sfx('dcup'); }
@@ -2628,7 +2694,7 @@ $('rs-news').onclick = () => { arm(); if (U.G) openModal('scrap'); };
 
 // ---------- 처음 화면: 옛것 다섯 ----------
 function title() {
-  U.speed = 0; U.mode = null; U.pickSet = null; $('rs-mode').hidden = true; $('rs-guide').hidden = true; U.sel = -1; city(); const sv = loadSave();
+  U.view = null; U.fxHold = null; $('rs-pickn').hidden = true; U.speed = 0; U.mode = null; U.pickSet = null; $('rs-mode').hidden = true; $('rs-guide').hidden = true; U.sel = -1; city(); const sv = loadSave();
   let h = '<h1>부활</h1><p class="lead">옛것 하나를 골라 이 땅에서 다시 깨어나게 합니다. 교수와 형사, 무당과 기자들이 봉인하러 다닙니다.</p><div class="olds">';
   D.OLD_KEYS.forEach(k => { const O = D.OLDS[k], got = ['wake', 'twist', 'seal'].filter(x => META.shelf[k + '_' + x]).length; h += '<button class="old" data-old="' + k + '"><b>' + esc(O.name) + '</b><span>' + esc(O.wake) + '</span><em>시작: ' + esc(O.start) + (got ? ' · 책 ' + got + '/3' : '') + '</em></button>'; });
   h += '</div><div class="tbar">' + (sv && sv.stage !== 'end' ? '<button data-t="go" class="red">이어서 한다 (' + esc(D.OLDS[sv.old].name) + ' ' + sv.day + '일째)</button>' : '') + '<button data-t="shelf">책장 ' + Object.keys(META.shelf).length + '/16</button><button data-t="menu">설정</button></div>';
@@ -2641,7 +2707,7 @@ $('rs-title').addEventListener('click', e => { arm(); const b = e.target.closest
   if (b.dataset.t === 'menu') return openModal('menu'); });
 function newGame(old) {
   const seed = U.test.seed != null ? U.test.seed + (META.played || 0) : (Date.now() % 1e9);
-  U.userZ = false; U.selAp = 0; U.G = R.newGame(seed, old); U.speed = 0; U.acc = 0; U.q = []; U.nlast = null; U.z = 1; U.ox = 0; U.oy = 0; $('rs-title').hidden = true;
+  U.userZ = false; U.selAp = 0; U.view = null; U.fxHold = null; U.G = R.newGame(seed, old); U.speed = 0; U.acc = 0; U.q = []; U.nlast = null; U.z = 1; U.ox = 0; U.oy = 0; $('rs-title').hidden = true;
   U.mode = 'pick'; U.pickSet = {}; R.starts(old).forEach(i => { U.pickSet[i] = 1; }); $('rs-mt').textContent = '처음 깃들 곳을 고릅니다. 붉은 고리가 있는 곳을 누르세요.'; $('rs-mode').hidden = false; $('rs-mode').classList.add('bot');
   resize(); hud(); ticker(true); save();
 }
@@ -2654,6 +2720,8 @@ function arm() { U.armed = true; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); U.speed = 0; hud(); } U.last = 0; });
 window.addEventListener('pagehide', save);
 window.addEventListener('resize', () => { resize(); U.barKey = ''; if (U.G) { hud(); guides(); } });
+// 지도 칸의 크기가 실제로 바뀔 때만 다시 맞춘다 (위 띠가 처음 채워질 때 · 돌릴 때). 알림 · 아래 판 · 글로는 바뀌지 않는다
+if (window.ResizeObserver) new ResizeObserver(() => { const r = mapEl.getBoundingClientRect(); if (Math.abs(r.width - U.W) > 0.5 || Math.abs(r.height - U.H) > 0.5) resize(); }).observe(mapEl);
 window.addEventListener('orientationchange', () => setTimeout(() => { resize(); if (U.G) hud(); }, 120));
 
 // ---------- 시작 ----------
@@ -2731,6 +2799,12 @@ function ringSvg(lit) { let h = '<svg viewBox="0 0 200 200" width="190" height="
   return h + '</svg>'; }
 
 // ---------- 별이 맞는 때: 위 띠의 작은 시계 ----------
+// 세로 위 띠에 들어가는 짧은 별 시계
+function starShort(G) { const S = R.starOn(G), Nx = R.starNext(G); let t, p = 0, on = false;
+  if (S) { on = true; t = '별 맞음 ' + (S.d + S.len - G.day) + '일'; p = (G.day - S.d) / S.len; }
+  else if (Nx) { const left = Nx.d - G.day, prev = G.stars.filter(s => s.d < G.day).pop(), from = prev ? prev.d + prev.len : 0; t = '별 ' + left + '일 뒤'; p = Math.max(0, Math.min(1, (G.day - from) / Math.max(1, Nx.d - from))); }
+  else t = '별 끝';
+  return { on, h: '<i class="clk" style="--p:' + (p * 360).toFixed(0) + 'deg"></i><b>' + esc(t) + '</b><b class="n">' + esc(/[0-9]/.test(t) ? '별 ' + t.replace(/[^0-9]/g, '') + '일' : '별') + '</b>' }; }
 function starRow(G) {
   const S = R.starOn(G), Nx = R.starNext(G); let t, p = 0, on = false;
   if (S) { on = true; t = '별이 맞았습니다 · ' + (S.d + S.len - G.day) + '일 남음 · ' + D.STAR_DIR[S.r]; p = (G.day - S.d) / S.len; }
@@ -2741,9 +2815,9 @@ function starRow(G) {
 
 // ---------- 지도 위: 얇아진 곳 · 사도 · 사건 표 ----------
 function markXY(m) { const r0 = rr(); return { x: sx(N[m.i].x) - r0 - 12, y: sy(N[m.i].y) - r0 - 12 }; }
-function apXY(a) { const p = R.apPos(U.G, a); return { x: sx(p.x) + (a.at >= 0 ? rr() + 4 : 0), y: sy(p.y) + (a.at >= 0 ? rr() + 4 : 0) }; }
+function apXY(a) { const p = R.apPos(U.view || U.G, a); return { x: sx(p.x) + (a.at >= 0 ? rr() + 4 : 0), y: sy(p.y) + (a.at >= 0 ? rr() + 4 : 0) }; }
 function drawExtra(x, t) {
-  const G = U.G, r0 = rr(), S = R.starOn(G);
+  const G = U.view || U.G, r0 = rr(), S = R.starOn(G);
   // 얇아진 곳: 보라 별표. 별이 맞는 동안은 고리가 숨 쉰다
   N.forEach((n, i) => { if (!R.isThin(G, i)) return; const X = sx(n.x), Y = sy(n.y), hot = R.thinHot(G, i);
     if (S && S.sites.indexOf(i) >= 0) { x.beginPath(); x.arc(X, Y, r0 + 9 + Math.sin(t / 300) * 3, 0, Math.PI * 2); x.strokeStyle = hot ? 'rgba(106,58,122,.85)' : 'rgba(106,58,122,.35)'; x.lineWidth = 3; x.stroke(); }
@@ -2762,7 +2836,7 @@ function drawExtra(x, t) {
 // 지도 누름: 사건 표 → 사도 → (사도를 고른 채면) 갈 곳
 function tapExtra(X, Y) {
   const G = U.G; if (!G || G.stage !== 'play') return false;
-  if (U.mode === 'move') { const i = hitNode(X, Y, 34); if (i >= 0) { const a = G.ap.find(q => q.id === U.selAp); if (a && R.apMove(G, a.id, i)) { toast('사도 ' + jo(a.name, '이', '가') + ' ' + N[i].n + R.ro(N[i].n) + ' 떠납니다.'); save(); } U.mode = null; $('rs-mode').hidden = true; city(); } return true; }
+  if (U.mode === 'move') { pickNode(X, Y, null, i => { const a = G.ap.find(q => q.id === U.selAp); if (a && R.apMove(G, a.id, i)) { toast('사도 ' + jo(a.name, '이', '가') + ' ' + N[i].n + R.ro(N[i].n) + ' 떠납니다.'); save(); } U.mode = null; $('rs-mode').hidden = true; city(); }); return true; }
   if (U.mode) return false;
   const m = G.evm.find(q => { const p = markXY(q); return Math.abs(p.x - X) <= 14 && Math.abs(p.y - Y) <= 15; }); if (m) { openEvent(m.id); return true; }
   const a = G.ap.find(q => { const p = apXY(q); return Math.hypot(p.x - X, p.y - Y) <= 15; }); if (a) { U.selAp = a.id; U.sel = -1; city(); return true; }
@@ -2796,7 +2870,7 @@ function eventCardObj(mid) {
 function openEvent(mid) { const o = eventCardObj(mid); if (o) { if (U.card) return; showCard(o); } }
 function chooseEvent(k) {
   const o = U.card; if (!o || !o.mid) return; const G = U.G, I = R.markInfo(G, o.mid); if (!I) return closeCard();
-  const r = R.resolve(G, o.mid, k); if (!r.ok) return closeCard(); save();
+  freezeNow(); const r = R.resolve(G, o.mid, k); if (!r.ok) { thaw(); return closeCard(); } save();
   const P = I.pick[k], n = { k: o.k, h: I.n, tx: '<p>' + esc(I.t) + '</p><p class="sm">고른 것: 「' + esc(P.lab) + '」</p>', res: [['성공', P.ok.split('.')[0] + '.'], ['실패', P.no.split('.')[0] + '.']], dice: { kind: 'd6', faces: r.faces }, hit: r.win ? 0 : 1, say: '육면체를 굴립니다.', after: '5·6 이 ' + R.hits(r.faces) + '개 나왔습니다. ' + esc(r.t), noflip: 1 };
   U.card = null; if (U.cup) U.cup.stop(); U.cup = null; showCard(n); events(); hud();
 }
@@ -2837,7 +2911,7 @@ function vignette(x) { const g = x.createRadialGradient(U.W / 2, U.H * 0.48, Mat
 function landPath(x) { x.beginPath(); D.LAND.forEach(P => { P.forEach((p, k) => { const q = toS(p); k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); }); }
 function seaFlood(G) { if (!G || G.old !== 'sea') return 0; const cs = N.map((n, i) => i).filter(i => N[i].coast); const av = cs.reduce((a, i) => a + G.st[i], 0) / cs.length; return Math.max(0, Math.min(1, (av - 8) / 60)); }
 function draw(now) {
-  const x = cv.getContext('2d'), G = U.G, t = now || performance.now(), s = scl(), r0 = rr(), fl = seaFlood(G);
+  const x = cv.getContext('2d'), G = U.view || U.G, t = now || performance.now(), s = scl(), r0 = rr(), fl = seaFlood(G);
   x.setTransform(U.dpr, 0, 0, U.dpr, 0, 0); x.clearRect(0, 0, U.W, U.H); x.drawImage(paperCv(), 0, 0, U.W, U.H);
   // 바다: 물결 빗금 (땅이 위에 덮는다). 잠든 바다의 것이 자라면 바다가 검게 젖는다
   x.strokeStyle = 'rgba(45,35,25,0.22)'; x.lineWidth = 0.8; for (let Y = 6, r = 0; Y < U.H; Y += 11, r++) for (let X = (r % 2) * 9 - 4; X < U.W; X += 19) { x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + 3.5, Y - 3, X + 7, Y); x.quadraticCurveTo(X + 10.5, Y + 3, X + 14, Y); x.stroke(); }
@@ -2852,6 +2926,8 @@ function draw(now) {
     const cx = S.reduce((a, p) => a + p[0], 0) / S.length, cy = S.reduce((a, p) => a + p[1], 0) / S.length; x.strokeStyle = 'rgba(40,28,16,0.45)'; x.lineWidth = 0.8; x.beginPath();
     for (let i = 1; i < S.length; i++) { if (north(i)) continue; const a = S[i - 1], b = S[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 3; d < L; d += 5) { const px = a[0] + (b[0] - a[0]) * d / L, py = a[1] + (b[1] - a[1]) * d / L, ox = px - cx, oy = py - cy, ol = Math.hypot(ox, oy) || 1, k = 3 + fl * 6; x.moveTo(px, py); x.lineTo(px + ox / ol * k, py + oy / ol * k); } } x.stroke(); });
   { const y0 = sy(0), y1 = sy(150), g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(70,52,30,0.95)'); g.addColorStop(1, 'rgba(70,52,30,0)'); x.fillStyle = g; x.fillRect(0, Math.max(0, y0 - 40), U.W, y1 - y0 + 40); }
+  // 따로 떼어 그린 섬 (지도책의 작은 창): 겹테두리
+  (D.WORLD.insets || []).forEach(b => { const p = toS([b.x, b.y]), q = toS([b.x + b.w, b.y + b.h]); x.strokeStyle = 'rgba(40,28,16,0.85)'; x.lineWidth = 1.6; x.strokeRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); x.lineWidth = 0.7; x.strokeRect(p[0] + 3, p[1] + 3, q[0] - p[0] - 6, q[1] - p[1] - 6); });
   // 산줄기: 굵고 가는 먹선 + 봉우리 (옛 지도처럼)
   D.RIDGES.forEach((R0, ri) => { const S = R0.map(toS); x.strokeStyle = 'rgba(30,20,10,0.8)'; x.lineWidth = ri ? 2 : 3.4; wline(x, S, 1.2, 100 + ri); x.stroke();
     x.lineWidth = 1; x.strokeStyle = 'rgba(30,20,10,0.65)'; for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 4; d < L; d += 9) { const px = a[0] + (b[0] - a[0]) * d / L, py = a[1] + (b[1] - a[1]) * d / L, side = (Math.floor(d / 9) % 2 ? 1 : -1) * 5; x.beginPath(); x.moveTo(px - 4, py + side * 0.2 + 3); x.lineTo(px, py - 4 + side * 0.4); x.lineTo(px + 4, py + side * 0.2 + 3); x.stroke(); } } });
@@ -2953,21 +3029,25 @@ function madGrain(x, G, t) { x.lineWidth = 1; x.strokeStyle = C.mad;
 // 사도를 옮길 때만: 사도가 있는 곳에서 갈 수 있는 길을 잠깐 보인다
 function moveRoads(x, G, t) { if (!G || U.mode !== 'move') { U.mvT = 0; U.mvN = 0; return; } const a = G.ap.find(q => q.id === U.selAp); if (!a || a.at < 0) return; if (!U.mvT) U.mvT = t;
   const k = Math.min(1, (t - U.mvT) / 400), seen = {}; x.strokeStyle = 'rgba(80,40,100,' + (0.75 * k).toFixed(3) + ')'; x.lineWidth = 2; x.setLineDash([6, 4]);
-  for (let j = 0; j < N.length; j++) { let c = a.at, g = 0; while (c !== j && c >= 0 && g++ < 40) { const nx = R.NX[c][j]; if (nx < 0) break; const kk = Math.min(c, nx) + '-' + Math.max(c, nx); if (!seen[kk]) { seen[kk] = 1; x.beginPath(); wline(x, [toS([N[c].x, N[c].y]), toS([N[nx].x, N[nx].y])], 0.6, c * 7 + nx); x.stroke(); } c = nx; } }
+  for (let j = 0; j < N.length; j++) { let c = a.at, g = 0; while (c !== j && c >= 0 && g++ < 40) { const nx = R.NX[c][j]; if (nx < 0) break; const kk = Math.min(c, nx) + '-' + Math.max(c, nx); if (!seen[kk]) { seen[kk] = 1; const e = R.EDGES.find(q => (q.a === c && q.b === nx) || (q.b === c && q.a === nx)); x.beginPath(); wline(x, e ? edgePath(e) : [toS([N[c].x, N[c].y]), toS([N[nx].x, N[nx].y])], 0.6, c * 7 + nx); x.stroke(); } c = nx; } }
   x.setLineDash([]); U.mvN = Object.keys(seen).length; }
+// 길 하나의 화면 자리 (뱃길은 땅을 돌아가는 꺾임점 via 가 있다). fwd 면 a → b
+function edgePath(e, fwd) { const key = N[e.a].id + '-' + N[e.b].id, V = (D.WORLD.via || {})[key] || [], P = [[N[e.a].x, N[e.a].y]].concat(V, [[N[e.b].x, N[e.b].y]]).map(toS); return fwd === false ? P.reverse() : P; }
+function along(P, u) { let L = 0; const S = []; for (let k = 1; k < P.length; k++) { const l = Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); S.push(l); L += l; } let d = u * L; for (let k = 0; k < S.length; k++) { if (d <= S[k] || k === S.length - 1) return { a: P[k], b: P[k + 1], u: S[k] ? Math.min(1, d / S[k]) : 0, L }; d -= S[k]; } }
+function pathLen(P) { let L = 0; for (let k = 1; k < P.length; k++) L += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); return L; }
 // 탈것: 고속철도엔 기차, 도로엔 버스, 뱃길엔 배, 소문길엔 종이를 스치는 글씨 그림자. 물든 곳에서 나가는 것은 붉다.
 // 도시가 새로 물들면 이웃 물든 곳에서 붉은 탈것이 달려가 닿는다
 function vehicles(x, G, t, use) { U.vehLog = [];
   if (G) { const P = U.prevSt; if (P && P.length === G.st.length) G.st.forEach((v, i) => { if (P[i] <= 0.3 && v > 0.3) { const e = R.EDGES.find(e => (e.a === i || e.b === i) && G.st[e.a === i ? e.b : e.a] > 0.3 && use[e.k] > 0.05); if (e) (U.trips = U.trips || []).push({ e, from: e.a === i ? e.b : e.a, t0: t, dur: 1100 }); } }); U.prevSt = G.st.slice(); }
   const calmNow = calm();
-  R.EDGES.forEach((e, ei) => { if (G && (use[e.k] <= 0.05 || hh(ei, 7) > 0.25 + use[e.k])) return; const A = toS([N[e.a].x, N[e.a].y]), B = toS([N[e.b].x, N[e.b].y]), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 14) return;
+  R.EDGES.forEach((e, ei) => { if (G && (use[e.k] <= 0.05 || hh(ei, 7) > 0.25 + use[e.k])) return; const PP = edgePath(e), L = pathLen(PP); if (L < 14) return;
     const per = 5 + L / 22 + hh(ei, 4) * 4, ph = calmNow ? 0.35 : ((t / 1000) / per + hh(ei, 5)) % 1, vis = e.k === 'm' ? 0.4 : 0.45; if (ph > vis) return;
     const sa = G ? G.st[e.a] : 0, sb = G ? G.st[e.b] : 0; let fwd = hh(ei, 6) < 0.5; if (sa > sb + 10) fwd = true; else if (sb > sa + 10) fwd = false;
-    const src = fwd ? sa : sb, u = ph / vis, P0 = fwd ? A : B, P1 = fwd ? B : A; vehicle(x, e.k, P0, P1, u, src > 20, 1); });
-  if (U.trips) U.trips = U.trips.filter(q => { const k = (t - q.t0) / q.dur; if (k > 1) { U.fx.push({ i: q.e.a === q.from ? q.e.b : q.e.a, t0: t, dur: 700, r: 22, col: '#9a1c12', w: 2.5 }); return false; } const A = toS([N[q.from].x, N[q.from].y]), oi = q.e.a === q.from ? q.e.b : q.e.a, B = toS([N[oi].x, N[oi].y]); vehicle(x, q.e.k, A, B, Math.max(0, k), true, 1.25); return true; });
+    const src = fwd ? sa : sb, u = ph / vis, g = along(fwd ? PP : PP.slice().reverse(), u); vehicle(x, e.k, g.a, g.b, g.u, src > 20, 1, u); });
+  if (U.trips) U.trips = U.trips.filter(q => { const k = (t - q.t0) / q.dur; if (k > 1) { U.fx.push({ i: q.e.a === q.from ? q.e.b : q.e.a, t0: t, dur: 700, r: 22, col: '#9a1c12', w: 2.5 }); return false; } const g = along(edgePath(q.e, q.e.a === q.from), Math.max(0, k)); vehicle(x, q.e.k, g.a, g.b, g.u, true, 1.25, Math.max(0, k)); return true; });
 }
-function vehicle(x, k, P0, P1, u, red, sz) { const X = P0[0] + (P1[0] - P0[0]) * u, Y = P0[1] + (P1[1] - P0[1]) * u, an = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]), ink = red ? '#9a1c12' : 'rgba(35,24,14,0.55)';
-  const fade = Math.min(1, u * 6, (1 - u) * 6); if (U.vehLog && U.vehLog.length < 200) U.vehLog.push({ k, X, Y, a: P0, b: P1, red: !!red });
+function vehicle(x, k, P0, P1, u, red, sz, fu) { if (fu == null) fu = u; const X = P0[0] + (P1[0] - P0[0]) * u, Y = P0[1] + (P1[1] - P0[1]) * u, an = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]), ink = red ? '#9a1c12' : 'rgba(35,24,14,0.55)';
+  const fade = Math.min(1, fu * 6, (1 - fu) * 6); if (U.vehLog && U.vehLog.length < 200) U.vehLog.push({ k, X, Y, a: P0, b: P1, red: !!red });
   x.save(); x.translate(X, Y); x.rotate(an); x.scale(sz, sz); x.globalAlpha = fade; x.fillStyle = ink; x.strokeStyle = ink; x.lineWidth = 1;
   if (k === 'k') { x.fillRect(-9, -2.2, 8, 4.4); x.fillRect(0, -2.2, 8, 4.4); x.beginPath(); x.moveTo(8, -2.2); x.lineTo(11, 0); x.lineTo(8, 2.2); x.fill(); }
   else if (k === 't') { x.fillRect(-5, -2.6, 10, 5.2); x.fillStyle = 'rgba(236,222,190,.8)'; x.fillRect(1.5, -1.6, 2.5, 3.2); }
