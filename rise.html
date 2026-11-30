@@ -327,7 +327,7 @@ const RIDGES = [
   [[126.4, 33.38], [126.55, 33.36], [126.7, 33.37]],
 ].map(p => p.map(q => LL(q[0], q[1])));
 // 이름 없는 왕의 판에서 짙게 물든 도시는 다른 이름으로 고쳐 쓰인다
-const ALT_NAMES = ['막이 오른 거리', '잿빛 고을', '이름 없는 성', '가면의 마을', '빈 객석', '박수 소리 나는 곳', '닫힌 무대', '왕의 뒤뜰', '꺼진 조명', '셋째 막'];
+const ALT_NAMES = ['막이 오른 거리', '잿빛 고을', '이름 없는 성', '가면의 마을', '빈 객석', '박수 소리 나는 곳', '닫힌 무대', '왕의 뒤뜰', '꺼진 조명', '셋째 막', '첫째 막', '둘째 막', '무대 뒤 골목', '분장실', '막간', '커튼콜', '검은 객석', '가짜 왕궁', '종이 왕관', '대사 없는 거리', '빈 매표소', '붉은 휘장', '조명탑', '왕의 객석'];
 
 // ---------- 옛것 다섯 (이름은 가칭. 모두 새로 지음) ----------
 // starts: 처음 깃들 곳(곳 id 목록 또는 'coast' · 'any' · 'bigEN'). roads: 길 종류마다 퍼지는 힘. 그 밖의 값은 규칙이 읽는다.
@@ -2488,6 +2488,7 @@ function tick(now) {
 // 규칙이 쌓아 둔 큰 일을 꺼낸다: 지도 물결 · 화면 반응 · 카드 (자동 멈춤이 켜져 있으면)
 function events() {
   const G = U.G; while (G.ev.length) { const e = G.ev.shift();
+    if (e.at != null && e.k !== 'boom') flashCity(e.at, performance.now());
     if (e.k === 'myth' && e.id === 'eclipse') U.eclipseT = performance.now() + 3000;
     if (e.k === 'boom') { let maxD = 0; e.list.forEach(o => { maxD = Math.max(maxD, o.d); U.fx.push({ i: o.i, t0: performance.now() + o.d * 220, dur: 900, r: 46, col: C.flesh, w: 4 }); }); sfx('rboom'); if (e.list.length < 3 && !calm()) shake(false); }
     else if (e.k === 'chain') { react(); }
@@ -2854,22 +2855,20 @@ function draw(now) {
   // 산줄기: 굵고 가는 먹선 + 봉우리 (옛 지도처럼)
   D.RIDGES.forEach((R0, ri) => { const S = R0.map(toS); x.strokeStyle = 'rgba(30,20,10,0.8)'; x.lineWidth = ri ? 2 : 3.4; wline(x, S, 1.2, 100 + ri); x.stroke();
     x.lineWidth = 1; x.strokeStyle = 'rgba(30,20,10,0.65)'; for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 4; d < L; d += 9) { const px = a[0] + (b[0] - a[0]) * d / L, py = a[1] + (b[1] - a[1]) * d / L, side = (Math.floor(d / 9) % 2 ? 1 : -1) * 5; x.beginPath(); x.moveTo(px - 4, py + side * 0.2 + 3); x.lineTo(px, py - 4 + side * 0.4); x.lineTo(px + 4, py + side * 0.2 + 3); x.stroke(); } } });
-  // 길
+  // 길은 그리지 않는다. 물듦은 땅의 얼룩, 길 위로는 탈것만 오간다
   const use = G ? { s: R.roadMul(G, 's'), t: R.roadMul(G, 't'), k: R.roadMul(G, 'k'), m: R.roadMul(G, 'm') } : { s: 1, t: 1, k: 1, m: 1 };
-  [['m', 'rgba(43,31,20,.16)', 1, []], ['t', 'rgba(43,31,20,.7)', 1.1, []], ['k', 'rgba(43,31,20,.9)', 2.6, []], ['s', 'rgba(38,55,90,.8)', 1.3, [5, 4]]].forEach(([k, col, w, dash]) => {
-    x.strokeStyle = col; x.globalAlpha = (G && use[k] <= 0.05) ? 0.35 : 1; x.lineWidth = w * Math.max(1, Math.sqrt(U.z) * 0.9); x.setLineDash(dash);
-    R.EDGES.forEach((e, ei) => { if (e.k !== k) return; wline(x, [toS([N[e.a].x, N[e.a].y]), toS([N[e.b].x, N[e.b].y])], k === 'm' ? 0 : 0.7, ei); x.stroke(); }); x.setLineDash([]); x.globalAlpha = 1; });
+  if (G) { x.drawImage(stainCv(G, s), 0, 0, U.W, U.H); madGrain(x, G, t); }
+  moveRoads(x, G, t);
+  vehicles(x, G, t, use);
   if (G) mapChange(x, G, t, s, r0);
   vignette(x);
   const picks = U.pickSet || null;
   // 곳: 잉크 점 + 붉은 잉크 번짐(물듦) + 떨리는 고리(광기) + 굵은 테(문)
   N.forEach((n, i) => { const X = sx(n.x), Y = sy(n.y), st = G ? G.st[i] : 0, md = G ? G.mad[i] : 0, gate = G && G.gate[i];
     if (picks && picks[i]) { x.beginPath(); x.arc(X, Y, r0 + 6 + Math.sin(t / 250) * 2, 0, Math.PI * 2); x.strokeStyle = C.flesh; x.lineWidth = 2.5; x.stroke(); }
-    if (st > 0.3) { const rb = 2.5 + Math.sqrt(st / 100) * 13 * Math.sqrt(U.z); x.beginPath(); for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI * 2, rr2 = rb * (0.72 + 0.45 * hh(i + k * 0.37, 11)); k ? x.lineTo(X + Math.cos(a) * rr2, Y + Math.sin(a) * rr2) : x.moveTo(X + rr2, Y); } x.closePath(); x.fillStyle = 'rgba(150,32,20,0.78)'; x.fill(); }
-    if (md > 1) { const rb = 5 + Math.sqrt(Math.max(st, 1) / 100) * 13; const P = []; for (let k = 0; k <= Math.ceil(md / 4); k++) { const a = -Math.PI / 2 + Math.min(md, 100) / 100 * Math.PI * 2 * k / Math.ceil(md / 4), q = rb + 3 + (hh(i * 3 + k, t / 400 | 0) - 0.5) * 2.2; P.push([X + Math.cos(a) * q, Y + Math.sin(a) * q]); } x.strokeStyle = C.mad; x.lineWidth = 1.8; wline(x, P, 0, 0); x.stroke(); }
     if (gate) { x.beginPath(); x.arc(X, Y, r0 + 7, 0, Math.PI * 2); x.strokeStyle = C.ink; x.lineWidth = 3.5; x.stroke(); }
     x.fillStyle = C.ink; if (n.sp) { x.beginPath(); x.moveTo(X, Y - 6); x.lineTo(X + 5.5, Y + 4); x.lineTo(X - 5.5, Y + 4); x.closePath(); x.lineWidth = 1.6; x.strokeStyle = C.ink; x.stroke(); x.fillRect(X - 1.5, Y - 0.5, 3, 3); }
-    else { x.beginPath(); x.arc(X, Y, n.big ? 3.6 : 2.8, 0, Math.PI * 2); x.fill(); x.beginPath(); x.arc(X, Y, r0 - 1, 0, Math.PI * 2); x.strokeStyle = 'rgba(43,31,20,.55)'; x.lineWidth = 1; x.stroke(); }
+    else { x.beginPath(); x.arc(X, Y, n.big ? 3 : 2.3, 0, Math.PI * 2); x.fill(); }
     if (G && (i === G.origin || i === G.origin2)) { x.strokeStyle = C.flesh; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X - 4, Y - 4); x.lineTo(X + 4, Y + 4); x.moveTo(X + 4, Y - 4); x.lineTo(X - 4, Y + 4); x.stroke(); }
     if (i === U.sel) { x.beginPath(); x.arc(X, Y, r0 + 10, 0, Math.PI * 2); x.strokeStyle = C.navy; x.lineWidth = 2; x.setLineDash([3, 3]); x.stroke(); x.setLineDash([]); } });
   mapLabels(x, G, picks, r0, fl);
@@ -2883,7 +2882,7 @@ function draw(now) {
       const lab0 = D.ACTS[v.act] || '조사', tk = v.to + ':' + lab0; tags[tk] = (tags[tk] || 0) + 1;
       x.beginPath(); x.moveTo(X, Y - 8); x.lineTo(X + 7, Y + 5); x.lineTo(X - 7, Y + 5); x.closePath(); x.fillStyle = v.mind <= 3 ? '#6a4a80' : C.navy; x.fill(); x.strokeStyle = '#f2e6cc'; x.lineWidth = 1.2; x.stroke(); });
     // 같은 곳 · 같은 일이면 한 표에 몇 명인지 (겹치지 않게)
-    const per = {}; Object.keys(tags).forEach(tk => { const [to, lab0] = tk.split(':'), T = N[+to], TX = sx(T.x), TY = sy(T.y), n0 = per[to] = (per[to] || 0) + 1, lab = lab0 + (tags[tk] > 1 ? ' ×' + tags[tk] : '');
+    const per = {}; Object.keys(tags).forEach(tk => { const [to, lab0] = tk.split(':'); if (!(U.labelsHot || []).includes(+to)) return; const T = N[+to], TX = sx(T.x), TY = sy(T.y), n0 = per[to] = (per[to] || 0) + 1, lab = lab0 + (tags[tk] > 1 ? ' ×' + tags[tk] : '');
       x.font = '700 13px "Nest Sans", system-ui, sans-serif'; const lw = Math.ceil(x.measureText(lab).width) + 8; let bx = TX + r0 + 2; if (bx + lw > U.W) bx = TX - r0 - 2 - lw; const by = Math.max(2, TY - r0 - 18 - (n0 - 1) * 18);
       x.fillStyle = C.navy; x.fillRect(bx, by, lw, 17); x.fillStyle = '#f2e6cc'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lab, bx + lw / 2, by + 9); });
     drawExtra(x, t);
@@ -2899,27 +2898,82 @@ function draw(now) {
   // 일식: 잠깐 지도 전체가 어두워진다
   if (U.eclipseT && t < U.eclipseT && !calm()) { const k = (U.eclipseT - t) / 3000; x.fillStyle = 'rgba(5,4,3,' + (0.6 * Math.min(1, k * 2)).toFixed(3) + ')'; x.fillRect(0, 0, U.W, U.H); }
 }
-// 이름: 점 옆에. 고른 곳 → 큰 도시 · 특별한 곳(늘) → 나머지(키웠을 때). 겹치면 뒤의 것을 숨긴다
+// 이름은 늘 그리지 않는다. (가) 누른 곳 (나) 소식 · 사건 · 조사자 일이 생긴 곳에 2–3초 (다) 사도를 옮길 곳 · 꾈 곳 · 처음 깃들 곳을 고를 때.
+// 이름 없는 왕이 고쳐 쓴 이름만 그 자리에 붉게 늘 남는다
+function flashCity(i, t) { if (i == null || i < 0 || i >= N.length) return; U.flash = U.flash || {}; U.flash[i] = t; }
+function flashScan(G, t) { U.flash = U.flash || {}; const L = G.news[G.news.length - 1];
+  if (U.nwSeen === undefined) U.nwSeen = L || null; else if (L && L !== U.nwSeen) { for (let k = G.news.length - 1, c = 0; k >= 0 && G.news[k] !== U.nwSeen && c < 4; k--, c++) flashCity(G.news[k].c, t); U.nwSeen = L; }
+  const ids = G.evm.map(m => m.id).join(); if (U.evSeen !== undefined && ids !== U.evSeen) G.evm.forEach(m => { if ((',' + U.evSeen + ',').indexOf(',' + m.id + ',') < 0) flashCity(m.i, t); }); U.evSeen = ids;
+  Object.keys(U.flash).forEach(k => { if (t - U.flash[k] > 2600) delete U.flash[k]; }); }
+function kingName(G, i) { return G && G.old === 'king' && G.st[i] >= 60 && !N[i].sp ? D.ALT_NAMES[N.slice(0, i).filter(m => !m.sp).length % D.ALT_NAMES.length] : null; }
 function mapLabels(x, G, picks, r0, fl) {
+  const t = performance.now(); if (G) flashScan(G, t);
   x.font = '700 13px "Nest Sans", system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left';
-  const pri = i => (i === U.sel ? 100 : 0) + (picks && picks[i] ? 20 : 0) + (N[i].big ? 10 : 0) + (N[i].sp ? 8 : 0) + (G && G.st[i] > 0 ? 2 : 0);
-  const order = N.map((n, i) => i).sort((a, b) => pri(b) - pri(a)), boxes = []; U.labels = [];
-  // 점과 세모 자리는 비워 둔다
+  const picking = U.mode === 'move' || U.mode === 'lure' || U.mode === 'pick';
+  const fa = i => { const f = U.flash && U.flash[i]; if (f == null) return 0; const k = t - f; return k < 250 ? k / 250 : k > 2600 - 600 ? Math.max(0, (2600 - k) / 600) : 1; };
+  const want = i => i === U.sel ? 1 : picking && (!picks || picks[i]) ? 1 : kingName(G, i) ? 1 : fa(i);
+  const pri = i => (i === U.sel ? 100 : 0) + (picks && picks[i] ? 20 : 0) + (kingName(G, i) ? 15 : 0) + (U.flash && U.flash[i] ? 30 + U.flash[i] / 1e9 : 0) + (N[i].big ? 1 : 0);
+  const order = N.map((n, i) => i).filter(i => want(i) > 0).sort((a, b) => pri(b) - pri(a)), boxes = []; U.labels = []; U.labelsHot = [];
   N.forEach(n => boxes.push({ l: sx(n.x) - 4, r: sx(n.x) + 4, t: sy(n.y) - 4, b: sy(n.y) + 4, dot: 1 }));
-  order.forEach(i => { const n = N[i]; if (!(i === U.sel || n.big || n.sp || U.z >= 1.6 || (picks && picks[i]))) return;
-    let name = n.n, old = null; if (G && G.old === 'king' && G.st[i] >= 60 && !n.sp) { old = name; name = D.ALT_NAMES[i % D.ALT_NAMES.length]; }
+  order.forEach(i => { const n = N[i], alt = kingName(G, i), name = alt || n.n, al = want(i);
     const w = x.measureText(name).width + 4, X = sx(n.x), Y = sy(n.y); let bx = null;
     [[X + r0 + 2, Y], [X - r0 - 2 - w, Y], [X - w / 2, Y + r0 + 9], [X - w / 2, Y - r0 - 10]].some(([lx, ly]) => { const b = { l: lx, r: lx + w, t: ly - 8, b: ly + 8 };
       if (b.l < 1 || b.r > U.W - 1 || b.t < 1 || b.b > U.H - 1) return false; if (boxes.some(q => q.l < b.r && b.l < q.r && q.t < b.b && b.t < q.b)) return false; bx = b; return true; });
-    if (!bx && i !== U.sel) return; if (!bx) bx = { l: X + r0 + 2, r: X + r0 + 2 + w, t: Y - 8, b: Y + 8 }; bx.i = i; boxes.push(bx); U.labels.push(i);
-    const wet = fl > 0.25 && n.coast && G.st[i] >= 80;
-    x.lineWidth = 3.5; x.lineJoin = 'round'; x.strokeStyle = 'rgba(236,222,190,' + (wet ? 0.45 : 0.95) + ')'; x.strokeText(name, bx.l + 2, (bx.t + bx.b) / 2);
-    if (wet) { x.fillStyle = 'rgba(43,31,20,0.35)'; x.fillText(name, bx.l + 3, (bx.t + bx.b) / 2 + 1.5); x.fillText(name, bx.l + 1, (bx.t + bx.b) / 2 - 1); x.fillStyle = 'rgba(43,31,20,0.6)'; }
-    else x.fillStyle = old ? C.flesh : C.ink;
-    x.fillText(name, bx.l + 2, (bx.t + bx.b) / 2); });
+    if (!bx && i !== U.sel) return; if (!bx) bx = { l: X + r0 + 2, r: X + r0 + 2 + w, t: Y - 8, b: Y + 8 }; bx.i = i; bx.alt = !!alt; boxes.push(bx); U.labels.push(i); if (i === U.sel || picking || fa(i) > 0) U.labelsHot.push(i);
+    const wet = fl > 0.25 && n.coast && G.st[i] >= 80, ty = (bx.t + bx.b) / 2;
+    x.globalAlpha = al; x.lineWidth = 3.5; x.lineJoin = 'round'; x.strokeStyle = 'rgba(236,222,190,' + (wet ? 0.45 : 0.95) + ')'; x.strokeText(name, bx.l + 2, ty);
+    if (wet) { x.fillStyle = 'rgba(43,31,20,0.35)'; x.fillText(name, bx.l + 3, ty + 1.5); x.fillText(name, bx.l + 1, ty - 1); x.fillStyle = 'rgba(43,31,20,0.6)'; }
+    else x.fillStyle = alt ? '#9a1c12' : C.ink;
+    x.fillText(name, bx.l + 2, ty); x.globalAlpha = 1; });
   U.labelBoxes = boxes.filter(q => !q.dot);
   x.textAlign = 'center';
 }
+// 물듦: 도시 둘레의 땅이 붉은 먹으로 번진다. 도시마다 반경(물듦이 클수록 넓고 짙게), 겹치면 한 얼룩. 해안선 밖 · 다른 지역 쪽으로는 덜 나간다
+function stainCv(G, s) {
+  const key = U.W + 'x' + U.H + ':' + U.z.toFixed(2) + ':' + Math.round(sx(0)) + ',' + Math.round(sy(0)) + ':' + G.st.map(v => Math.round(v / 3)).join('.');
+  if (U.stc && key === U.stk) return U.stc; U.stk = key;
+  if (!U.stc) U.stc = document.createElement('canvas'); const W = Math.round(U.W * U.dpr), H = Math.round(U.H * U.dpr); if (U.stc.width !== W || U.stc.height !== H) { U.stc.width = W; U.stc.height = H; }
+  const x = U.stc.getContext('2d'); x.setTransform(U.dpr, 0, 0, U.dpr, 0, 0); x.clearRect(0, 0, U.W, U.H);
+  x.save(); landPath(x); x.clip();
+  N.forEach((n, i) => { const st = G.st[i]; if (st <= 0.3) return; const X = sx(n.x), Y = sy(n.y);
+    let cap = 1e9; N.forEach((m, j) => { if (m.r !== n.r) cap = Math.min(cap, Math.hypot(sx(m.x) - X, sy(m.y) - Y) * 0.62); });
+    const R0 = Math.min(cap, (8 + Math.sqrt(st / 100) * 40) * s), a = 0.32 + 0.55 * Math.min(1, st / 100);
+    for (let k = 0; k < 5; k++) { const ox = (hh(i, k + 60) - 0.5) * R0 * 0.5, oy = (hh(i, k + 70) - 0.5) * R0 * 0.5, rk = R0 * (0.55 + 0.4 * hh(i, k + 80));
+      const g = x.createRadialGradient(X + ox, Y + oy, 0, X + ox, Y + oy, rk); g.addColorStop(0, 'rgba(150,30,18,' + (a * 0.85).toFixed(3) + ')'); g.addColorStop(0.6, 'rgba(140,28,16,' + (a * 0.55).toFixed(3) + ')'); g.addColorStop(1, 'rgba(140,28,16,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(X + ox, Y + oy, rk, 0, Math.PI * 2); x.fill(); } });
+  // 번진 먹의 결: 종이 무늬를 얼룩에만 얹는다
+  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.35; x.drawImage(paperCv(), 0, 0, U.W, U.H); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.restore(); return U.stc;
+}
+// 광기: 얼룩 위에 떨리는 결
+function madGrain(x, G, t) { x.lineWidth = 1; x.strokeStyle = C.mad;
+  N.forEach((n, i) => { const md = G.mad[i]; if (md <= 1) return; const X = sx(n.x), Y = sy(n.y), cnt = Math.min(14, 2 + Math.floor(md / 8)), rad = 8 + Math.sqrt(Math.max(G.st[i], 1) / 100) * 22, tk = t / 160 | 0;
+    x.globalAlpha = 0.45 + Math.min(0.4, md / 200); x.beginPath(); for (let k = 0; k < cnt; k++) { const a = hh(i, k + 90) * Math.PI * 2, q = rad * (0.25 + 0.7 * hh(i, k + 99)), px = X + Math.cos(a) * q, py = Y + Math.sin(a) * q, j = (hh(i * 13 + k, tk) - 0.5) * 2.4;
+      x.moveTo(px - 3, py + j); x.lineTo(px - 1, py - 1.5 - j); x.lineTo(px + 1, py + 1.5 + j); x.lineTo(px + 3, py - j); } x.stroke(); x.globalAlpha = 1; }); }
+// 사도를 옮길 때만: 사도가 있는 곳에서 갈 수 있는 길을 잠깐 보인다
+function moveRoads(x, G, t) { if (!G || U.mode !== 'move') { U.mvT = 0; U.mvN = 0; return; } const a = G.ap.find(q => q.id === U.selAp); if (!a || a.at < 0) return; if (!U.mvT) U.mvT = t;
+  const k = Math.min(1, (t - U.mvT) / 400), seen = {}; x.strokeStyle = 'rgba(80,40,100,' + (0.75 * k).toFixed(3) + ')'; x.lineWidth = 2; x.setLineDash([6, 4]);
+  for (let j = 0; j < N.length; j++) { let c = a.at, g = 0; while (c !== j && c >= 0 && g++ < 40) { const nx = R.NX[c][j]; if (nx < 0) break; const kk = Math.min(c, nx) + '-' + Math.max(c, nx); if (!seen[kk]) { seen[kk] = 1; x.beginPath(); wline(x, [toS([N[c].x, N[c].y]), toS([N[nx].x, N[nx].y])], 0.6, c * 7 + nx); x.stroke(); } c = nx; } }
+  x.setLineDash([]); U.mvN = Object.keys(seen).length; }
+// 탈것: 고속철도엔 기차, 도로엔 버스, 뱃길엔 배, 소문길엔 종이를 스치는 글씨 그림자. 물든 곳에서 나가는 것은 붉다.
+// 도시가 새로 물들면 이웃 물든 곳에서 붉은 탈것이 달려가 닿는다
+function vehicles(x, G, t, use) { U.vehLog = [];
+  if (G) { const P = U.prevSt; if (P && P.length === G.st.length) G.st.forEach((v, i) => { if (P[i] <= 0.3 && v > 0.3) { const e = R.EDGES.find(e => (e.a === i || e.b === i) && G.st[e.a === i ? e.b : e.a] > 0.3 && use[e.k] > 0.05); if (e) (U.trips = U.trips || []).push({ e, from: e.a === i ? e.b : e.a, t0: t, dur: 1100 }); } }); U.prevSt = G.st.slice(); }
+  const calmNow = calm();
+  R.EDGES.forEach((e, ei) => { if (G && (use[e.k] <= 0.05 || hh(ei, 7) > 0.25 + use[e.k])) return; const A = toS([N[e.a].x, N[e.a].y]), B = toS([N[e.b].x, N[e.b].y]), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 14) return;
+    const per = 5 + L / 22 + hh(ei, 4) * 4, ph = calmNow ? 0.35 : ((t / 1000) / per + hh(ei, 5)) % 1, vis = e.k === 'm' ? 0.4 : 0.45; if (ph > vis) return;
+    const sa = G ? G.st[e.a] : 0, sb = G ? G.st[e.b] : 0; let fwd = hh(ei, 6) < 0.5; if (sa > sb + 10) fwd = true; else if (sb > sa + 10) fwd = false;
+    const src = fwd ? sa : sb, u = ph / vis, P0 = fwd ? A : B, P1 = fwd ? B : A; vehicle(x, e.k, P0, P1, u, src > 20, 1); });
+  if (U.trips) U.trips = U.trips.filter(q => { const k = (t - q.t0) / q.dur; if (k > 1) { U.fx.push({ i: q.e.a === q.from ? q.e.b : q.e.a, t0: t, dur: 700, r: 22, col: '#9a1c12', w: 2.5 }); return false; } const A = toS([N[q.from].x, N[q.from].y]), oi = q.e.a === q.from ? q.e.b : q.e.a, B = toS([N[oi].x, N[oi].y]); vehicle(x, q.e.k, A, B, Math.max(0, k), true, 1.25); return true; });
+}
+function vehicle(x, k, P0, P1, u, red, sz) { const X = P0[0] + (P1[0] - P0[0]) * u, Y = P0[1] + (P1[1] - P0[1]) * u, an = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]), ink = red ? '#9a1c12' : 'rgba(35,24,14,0.55)';
+  const fade = Math.min(1, u * 6, (1 - u) * 6); if (U.vehLog && U.vehLog.length < 200) U.vehLog.push({ k, X, Y, a: P0, b: P1, red: !!red });
+  x.save(); x.translate(X, Y); x.rotate(an); x.scale(sz, sz); x.globalAlpha = fade; x.fillStyle = ink; x.strokeStyle = ink; x.lineWidth = 1;
+  if (k === 'k') { x.fillRect(-9, -2.2, 8, 4.4); x.fillRect(0, -2.2, 8, 4.4); x.beginPath(); x.moveTo(8, -2.2); x.lineTo(11, 0); x.lineTo(8, 2.2); x.fill(); }
+  else if (k === 't') { x.fillRect(-5, -2.6, 10, 5.2); x.fillStyle = 'rgba(236,222,190,.8)'; x.fillRect(1.5, -1.6, 2.5, 3.2); }
+  else if (k === 's') { x.rotate(-an); x.beginPath(); x.moveTo(-6, 0); x.quadraticCurveTo(0, 5, 6, 0); x.closePath(); x.fill(); x.beginPath(); x.moveTo(0, -1); x.lineTo(0, -8); x.lineTo(4, -2); x.closePath(); x.fill(); }
+  else { x.globalAlpha = fade * 0.3; x.beginPath(); for (let j = 0; j < 3; j++) { const ox = -8 + j * 6; x.moveTo(ox, 1); x.quadraticCurveTo(ox + 1.5, -3, ox + 3, 0); x.quadraticCurveTo(ox + 4, 2.5, ox + 5, -1); } x.stroke(); }
+  x.restore(); }
 // 옛것마다 지도가 변한다
 function mapChange(x, G, t, s, r0) {
   const o = G.old;
