@@ -1776,12 +1776,13 @@ function invDaily(G) {
 }
 // 무너짐: 육면체 하나. 1–2 달아난다 / 3–4 미쳐서 내 편 / 5 몸을 던진다 / 6 오히려 굳세진다
 function breakDown(G, v) {
-  const r = die(G, 6), at = v.at >= 0 ? v.at : v.nxt; let out;
+  // 0.4.2: 무너짐 카드가 그 결과(새 사도 · 소식)보다 먼저 큐에 들어가게 evt 를 맨 먼저 넣는다
+  const r = die(G, 6), at = v.at >= 0 ? v.at : v.nxt, E = { k: 'break', id: v.id, name: v.name, role: v.role, roll: r, out: null, at }; evt(G, E); let out;
   if (r <= 2) { out = 'flee'; drop(G, v); news(G, 'flee', { n: v.name }, 1); }
   else if (r <= 4) { out = 'turn'; drop(G, v); G.cult[at] = 1; G.st[at] = Math.min(100, Math.max(G.st[at], 2) + 15); G.stats.turned++; news(G, 'turn', { c: at, n: v.name }, 1); if (G.ap.length < 4) newAp(G, at, false, v.name); }
   else if (r === 5) { out = 'throw'; drop(G, v); G.st[at] = Math.max(0, G.st[at] - 40); if (G.gate[at] && at !== G.hidGate) { G.gate[at] = 0; G.gw[at] = 0; G.stats.gatesClosed++; const R = curRiddle(G); if (R && R.def.k === 'gates') R.s.cnt++; } news(G, 'throw', { c: at, n: v.name }, 1); }
   else { out = 'firm'; v.quirk = 'firm'; v.mind = 10; news(G, 'firm', { n: v.name }, 1); }
-  G.stats.broke++; evt(G, { k: 'break', id: v.id, name: v.name, role: v.role, roll: r, out, at });
+  G.stats.broke++; E.out = out;
   return out;
 }
 function drop(G, v) { const k = G.inv.indexOf(v); if (k >= 0) G.inv.splice(k, 1); G.readyGates = G.readyGates.filter(i => i !== v.at); }
@@ -2514,7 +2515,7 @@ function guides() { const G = U.view || U.G; if (!G || G.stage !== 'play') retur
 // ---------- 도시 판 (아래에서 작게) ----------
 function gaugeRow(name, v, cls) { return '<div class="row"><b>' + name + '</b><div class="gauge ' + cls + '"><u style="width:' + Math.min(100, v).toFixed(0) + '%"></u></div><em>' + Math.round(v) + '</em></div>'; }
 function city() {
-  const el = $('rs-city'), G = U.G; if (G && U.selAp) { const a = G.ap.find(q => q.id === U.selAp); if (a && U.mode !== 'move') { const h = apPanelHtml(G, a); if (h !== U.apKey) { U.apKey = h; el.innerHTML = h; } el.hidden = false; return; } if (!a) U.selAp = 0; }
+  const el = $('rs-city'), G = U.view || U.G; if (G && U.selAp) { const a = G.ap.find(q => q.id === U.selAp); if (a && U.mode !== 'move') { const h = apPanelHtml(G, a); if (h !== U.apKey) { U.apKey = h; el.innerHTML = h; } el.hidden = false; return; } if (!a) U.selAp = 0; }
   U.apKey = ''; const i = U.sel; if (i < 0 || !G) { el.hidden = true; U.cityKey = ''; if (U.mode === 'pick') $('rs-mode').hidden = false; return; }
   const n = N[i], here = G.inv.filter(v => v.at === i), come = G.inv.filter(v => v.to === i && v.at !== i), pick = U.mode === 'pick';
   const key = [i, pick, Math.round(G.st[i]), Math.round(G.mad[i]), G.gate[i], here.map(v => v.id).join('.'), come.map(v => v.id).join('.'), G.stage].join('|'); if (key === U.cityKey && !el.hidden) return; U.cityKey = key;
@@ -2561,7 +2562,7 @@ function events() {
   }
   if (U.q.length && !U.card) nextCard();
   // 주사위 카드가 굴러가는 동안에는 굴리기 전의 판(하루 전 · 누르기 전)을 보여 준다. 결과는 주사위가 멈춘 뒤에
-  if (!U.view && U.lastPre && ((U.card && U.card.dice && U.card.rolling) || U.q.some(diceEv))) { U.view = JSON.parse(U.lastPre); U.fxHold = U.fx.splice(nf); }
+  if (!U.view && U.lastPre && ((U.card && U.card.dice && U.card.rolling) || U.q.some(diceEv))) { U.view = JSON.parse(U.lastPre); U.fxHold = U.fx.splice(nf); const V = U.view; U.nlast = V.news[V.news.length - 2] || null; U.nshow = 0; ticker(true); U.barKey = ''; hud(); if (U.modal) renderModal(); }
 }
 // 사람이 무엇을 누르기 직전의 판을 적어 둔다 (누른 결과로 주사위 카드가 뜨면 이것을 보여 준다)
 ['pointerup', 'click'].forEach(k => document.addEventListener(k, () => { if (U.G && !U.view && U.G.stage === 'play') U.lastPre = JSON.stringify(U.G); }, true));
@@ -2580,10 +2581,9 @@ function showCard(o) {
 }
 // 주사위를 굴리는 카드가 될 일
 function diceEv(e) { return e.k === 'myth' || e.k === 'break' || e.k === 'duel'; }
-function reveal(o) { if (U.view && !U.q.some(diceEv)) thaw();
-   if (o.hit != null) { const p = cardEl.querySelector('[data-r="' + o.hit + '"]'); if (p) p.classList.add('hit'); } if (o.after) $('rs-say').innerHTML = o.after; sayShow(); }
+function reveal(o) { if (o.hit != null) { const p = cardEl.querySelector('[data-r="' + o.hit + '"]'); if (p) p.classList.add('hit'); } if (o.after) $('rs-say').innerHTML = o.after; sayShow(); }
 // 멈춰 둔 화면을 풀어 결과를 드러낸다: 지도 · 막대 · 소식 줄 · 미뤄 둔 물결
-function thaw() { U.view = null; const t = performance.now(); if (U.fxHold && U.fxHold.length) { const m = Math.min.apply(null, U.fxHold.map(f => f.t0)); U.fxHold.forEach(f => { f.t0 = t + (f.t0 - m); U.fx.push(f); }); } U.fxHold = null; U.barKey = ''; hud(); ticker(true); if (U.sel >= 0) city(); }
+function thaw() { U.view = null; const t = performance.now(); if (U.fxHold && U.fxHold.length) { const m = Math.min.apply(null, U.fxHold.map(f => f.t0)); U.fxHold.forEach(f => { f.t0 = t + (f.t0 - m); U.fx.push(f); }); } U.fxHold = null; U.barKey = ''; hud(); ticker(true); if (U.sel >= 0) city(); if (U.modal) renderModal(); }
 function freezeNow() { if (!U.view && U.G) { U.view = JSON.parse(JSON.stringify(U.G)); U.fxHold = []; } }
 function sayShow() { const w = cardEl.querySelector('.cw'), sd = cardEl.querySelector('.cside'); for (const e of [w, sd]) if (e && e.scrollHeight > e.clientHeight + 1) e.scrollTop = e.scrollHeight; }
 cardEl.addEventListener('click', e => { arm(); const o = U.card; if (!o) return;
@@ -2594,7 +2594,9 @@ cardEl.addEventListener('click', e => { arm(); const o = U.card; if (!o) return;
   if (b.dataset.ch != null) return chooseEvent(+b.dataset.ch);
   if (b.dataset.e === 'shelf') { closeCard(true); openModal('shelf'); return; }
   if (b.dataset.e === 'title') { closeCard(true); title(); return; } });
-function closeCard(quiet) { const o = U.card; U.card = null; if (U.cup) U.cup.stop(); U.cup = null; cardEl.hidden = true; cardEl.innerHTML = ''; if (o && o.done) o.done(); if (U.q.length) return nextCard(); if (U.view) thaw();
+function closeCard(quiet) { const o = U.card; U.card = null; if (U.cup) U.cup.stop(); U.cup = null; cardEl.hidden = true; cardEl.innerHTML = ''; if (o && o.done) o.done();
+  // 0.4.2: 결과(사도 말 · 조사자 사라짐 · 소식 · 알림)는 주사위 카드를 닫은 뒤에 드러난다. 뒤에 주사위 카드가 더 남았으면 그것까지 닫은 뒤에
+  if (U.view && !U.q.some(diceEv)) thaw(); if (U.q.length) return nextCard();
   if (U.G && U.G.stage === 'end' && !quiet) return title(); hud(); }
 function nextCard() { const e = U.q.shift(); if (!e) return; const o = cardFor(e); if (o) showCard(o); else if (U.q.length) nextCard(); }
 function cardFor(e) {
@@ -2620,7 +2622,7 @@ function closeModal() { U.modal = null; $('rs-modal').hidden = true; $('rs-mbody
 $('rs-mclose').onclick = () => { arm(); closeModal(); };
 function lvDots(k) { const T = D.TRAITS[k], l = R.L(U.G, k); let h = '<span class="lv">'; for (let j = 0; j < T.max; j++) h += '<i class="' + (j < l ? 'on' : '') + '"></i>'; return h + '</span>'; }
 function renderModal() {
-  const k = U.modal, G = U.G, body = $('rs-mbody'), bar = $('rs-mbar'); let h = '', b = '', title = MT[k];
+  const k = U.modal, G = U.view || U.G, body = $('rs-mbody'), bar = $('rs-mbar'); let h = '', b = '', title = MT[k];
   if (k === 'evo') { title = '능력 · ' + D.EVO_NAME[G.old] + ' · 징조 ◆' + G.omens; const E = evoHtml(G); h = E.h; b = E.b; }
   else if (k === 'evo0') {
     h = '<div class="tabs">' + Object.keys(D.BRANCHES).map(t => '<button data-tab="' + t + '" class="' + (U.tab === t ? 'on' : '') + '">' + D.BRANCHES[t] + '</button>').join('') + '</div>';
