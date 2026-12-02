@@ -25,3 +25,9 @@ node src/bot.js 300
 ## 새 판 시험 (v2)
 
 `proto2/` 는 방향을 바꿔 보는 별도의 시험판 "땅속 한 칸"이다. 땅속 한 칸에서 시작해 본체의 몸에서 권속이 돋아 걸어 다니며 굴을 판다. https://icetea7339-lang.github.io/old-ones-nest/v2/ 에서 열린다. `cd proto2 && ./build.sh && cp ../PLAY-BURROW.html ../v2/index.html`
+
+## 부활 (RISE)
+
+[부활 플레이](https://icetea7339-lang.github.io/old-ones-nest/rise.html) · [프로젝트 안내](읽어주세요.md)
+
+개발 파일은 [`게임/rise.html`](게임/rise.html)이다. 배포할 때 같은 내용을 저장소 루트의 `rise.html`에 복사한다.

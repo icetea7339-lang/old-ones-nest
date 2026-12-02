@@ -1,0 +1,708 @@
+{
+  "ne_10m_admin_0_countries": {
+    "version": "5.1.1",
+    "shapeRecords": 258,
+    "dbfRecords": 258,
+    "shapeType": 5,
+    "fields": [
+      "featurecla",
+      "scalerank",
+      "LABELRANK",
+      "SOVEREIGNT",
+      "SOV_A3",
+      "ADM0_DIF",
+      "LEVEL",
+      "TYPE",
+      "TLC",
+      "ADMIN",
+      "ADM0_A3",
+      "GEOU_DIF",
+      "GEOUNIT",
+      "GU_A3",
+      "SU_DIF",
+      "SUBUNIT",
+      "SU_A3",
+      "BRK_DIFF",
+      "NAME",
+      "NAME_LONG",
+      "BRK_A3",
+      "BRK_NAME",
+      "BRK_GROUP",
+      "ABBREV",
+      "POSTAL",
+      "FORMAL_EN",
+      "FORMAL_FR",
+      "NAME_CIAWF",
+      "NOTE_ADM0",
+      "NOTE_BRK",
+      "NAME_SORT",
+      "NAME_ALT",
+      "MAPCOLOR7",
+      "MAPCOLOR8",
+      "MAPCOLOR9",
+      "MAPCOLOR13",
+      "POP_EST",
+      "POP_RANK",
+      "POP_YEAR",
+      "GDP_MD",
+      "GDP_YEAR",
+      "ECONOMY",
+      "INCOME_GRP",
+      "FIPS_10",
+      "ISO_A2",
+      "ISO_A2_EH",
+      "ISO_A3",
+      "ISO_A3_EH",
+      "ISO_N3",
+      "ISO_N3_EH",
+      "UN_A3",
+      "WB_A2",
+      "WB_A3",
+      "WOE_ID",
+      "WOE_ID_EH",
+      "WOE_NOTE",
+      "ADM0_ISO",
+      "ADM0_DIFF",
+      "ADM0_TLC",
+      "ADM0_A3_US",
+      "ADM0_A3_FR",
+      "ADM0_A3_RU",
+      "ADM0_A3_ES",
+      "ADM0_A3_CN",
+      "ADM0_A3_TW",
+      "ADM0_A3_IN",
+      "ADM0_A3_NP",
+      "ADM0_A3_PK",
+      "ADM0_A3_DE",
+      "ADM0_A3_GB",
+      "ADM0_A3_BR",
+      "ADM0_A3_IL",
+      "ADM0_A3_PS",
+      "ADM0_A3_SA",
+      "ADM0_A3_EG",
+      "ADM0_A3_MA",
+      "ADM0_A3_PT",
+      "ADM0_A3_AR",
+      "ADM0_A3_JP",
+      "ADM0_A3_KO",
+      "ADM0_A3_VN",
+      "ADM0_A3_TR",
+      "ADM0_A3_ID",
+      "ADM0_A3_PL",
+      "ADM0_A3_GR",
+      "ADM0_A3_IT",
+      "ADM0_A3_NL",
+      "ADM0_A3_SE",
+      "ADM0_A3_BD",
+      "ADM0_A3_UA",
+      "ADM0_A3_UN",
+      "ADM0_A3_WB",
+      "CONTINENT",
+      "REGION_UN",
+      "SUBREGION",
+      "REGION_WB",
+      "NAME_LEN",
+      "LONG_LEN",
+      "ABBREV_LEN",
+      "TINY",
+      "HOMEPART",
+      "MIN_ZOOM",
+      "MIN_LABEL",
+      "MAX_LABEL",
+      "LABEL_X",
+      "LABEL_Y",
+      "NE_ID",
+      "WIKIDATAID",
+      "NAME_AR",
+      "NAME_BN",
+      "NAME_DE",
+      "NAME_EN",
+      "NAME_ES",
+      "NAME_FA",
+      "NAME_FR",
+      "NAME_EL",
+      "NAME_HE",
+      "NAME_HI",
+      "NAME_HU",
+      "NAME_ID",
+      "NAME_IT",
+      "NAME_JA",
+      "NAME_KO",
+      "NAME_NL",
+      "NAME_PL",
+      "NAME_PT",
+      "NAME_RU",
+      "NAME_SV",
+      "NAME_TR",
+      "NAME_UK",
+      "NAME_UR",
+      "NAME_VI",
+      "NAME_ZH",
+      "NAME_ZHT",
+      "FCLASS_ISO",
+      "TLC_DIFF",
+      "FCLASS_TLC",
+      "FCLASS_US",
+      "FCLASS_FR",
+      "FCLASS_RU",
+      "FCLASS_ES",
+      "FCLASS_CN",
+      "FCLASS_TW",
+      "FCLASS_IN",
+      "FCLASS_NP",
+      "FCLASS_PK",
+      "FCLASS_DE",
+      "FCLASS_GB",
+      "FCLASS_BR",
+      "FCLASS_IL",
+      "FCLASS_PS",
+      "FCLASS_SA",
+      "FCLASS_EG",
+      "FCLASS_MA",
+      "FCLASS_PT",
+      "FCLASS_AR",
+      "FCLASS_JP",
+      "FCLASS_KO",
+      "FCLASS_VN",
+      "FCLASS_TR",
+      "FCLASS_ID",
+      "FCLASS_PL",
+      "FCLASS_GR",
+      "FCLASS_IT",
+      "FCLASS_NL",
+      "FCLASS_SE",
+      "FCLASS_BD",
+      "FCLASS_UA"
+    ],
+    "bboxMatches": 5,
+    "bboxSamples": [
+      {
+        "i": 9,
+        "name": "China\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          73.60225630700006,
+          15.77537669500009,
+          134.77257938700006,
+          53.56944447900007
+        ],
+        "points": 14118
+      },
+      {
+        "i": 24,
+        "name": "South Korea\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          124.61361738400001,
+          33.19757721600007,
+          131.86252188600008,
+          38.624335028000075
+        ],
+        "points": 3060
+      },
+      {
+        "i": 25,
+        "name": "North Korea\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          124.21131598900001,
+          37.67560455900008,
+          130.69996178500003,
+          43.010269878000074
+        ],
+        "points": 1782
+      },
+      {
+        "i": 154,
+        "name": "United States of America\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          -179.1435033839999,
+          18.906117143000074,
+          179.78093509200005,
+          71.41250234600005
+        ],
+        "points": 35981
+      },
+      {
+        "i": 189,
+        "name": "Japan\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          122.93816165500004,
+          24.212103583000044,
+          153.98560631600003,
+          45.520412502000056
+        ],
+        "points": 6952
+      }
+    ],
+    "korea": [
+      {
+        "i": 24,
+        "attrs": {
+          "ADMIN": "South Korea\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+          "ADM0_A3": "KOR",
+          "SOV_A3": "KOR",
+          "NAME": "South Korea\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+          "NAME_EN": "South Korea\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+          "CONTINENT": "Asia\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+        },
+        "bbox": [
+          124.61361738400001,
+          33.19757721600007,
+          131.86252188600008,
+          38.624335028000075
+        ],
+        "parts": 53,
+        "points": 3060
+      }
+    ]
+  },
+  "ne_10m_land": {
+    "version": "5.1.1",
+    "shapeRecords": 11,
+    "dbfRecords": 11,
+    "shapeType": 5,
+    "fields": [
+      "featurecla",
+      "scalerank",
+      "min_zoom"
+    ],
+    "bboxMatches": 10,
+    "bboxSamples": [
+      {
+        "i": 0,
+        "name": "",
+        "bbox": [
+          -179.99999999999991,
+          -89.99999999999994,
+          180,
+          83.63410065300008
+        ],
+        "points": 270426
+      },
+      {
+        "i": 1,
+        "name": "",
+        "bbox": [
+          -178.8588761059999,
+          -79.18328215899993,
+          179.95240319100003,
+          81.63393789300005
+        ],
+        "points": 12469
+      },
+      {
+        "i": 2,
+        "name": "",
+        "bbox": [
+          -179.99999999999991,
+          -83.14837004999993,
+          180,
+          82.11994049700007
+        ],
+        "points": 31704
+      },
+      {
+        "i": 3,
+        "name": "",
+        "bbox": [
+          -179.33613033799992,
+          -73.39641692499993,
+          179.95264733200008,
+          80.17487213700008
+        ],
+        "points": 26046
+      },
+      {
+        "i": 4,
+        "name": "",
+        "bbox": [
+          -179.87193762899992,
+          -83.2268205709999,
+          180,
+          82.89663320500006
+        ],
+        "points": 11650
+      },
+      {
+        "i": 5,
+        "name": "",
+        "bbox": [
+          -176.9778946609999,
+          -81.59889088299991,
+          180,
+          81.56476471600007
+        ],
+        "points": 26559
+      },
+      {
+        "i": 6,
+        "name": "",
+        "bbox": [
+          -179.99999999999991,
+          -80.96038176899992,
+          169.36443118600005,
+          80.93349844000005
+        ],
+        "points": 19468
+      },
+      {
+        "i": 7,
+        "name": "",
+        "bbox": [
+          -179.9576309889999,
+          -76.12184010199991,
+          179.50464928500003,
+          81.34483470300006
+        ],
+        "points": 35380
+      }
+    ],
+    "korea": []
+  },
+  "ne_10m_minor_islands": {
+    "version": "4.1.0",
+    "shapeRecords": 2795,
+    "dbfRecords": 2795,
+    "shapeType": 5,
+    "fields": [
+      "featurecla",
+      "min_zoom",
+      "scalerank"
+    ],
+    "bboxMatches": 167,
+    "bboxSamples": [
+      {
+        "i": 1575,
+        "name": "",
+        "bbox": [
+          129.77515709700003,
+          32.546210028000075,
+          129.79070071700005,
+          32.56696198100008
+        ],
+        "points": 9
+      },
+      {
+        "i": 1576,
+        "name": "",
+        "bbox": [
+          128.89014733200008,
+          32.56004466400009,
+          128.90357506600003,
+          32.57249583500004
+        ],
+        "points": 6
+      },
+      {
+        "i": 1577,
+        "name": "",
+        "bbox": [
+          130.460378451,
+          32.54165273600006,
+          130.48170006600003,
+          32.58510976800005
+        ],
+        "points": 10
+      },
+      {
+        "i": 1578,
+        "name": "",
+        "bbox": [
+          128.82545006600003,
+          32.594956773000035,
+          128.841156446,
+          32.60594310100004
+        ],
+        "points": 6
+      },
+      {
+        "i": 1579,
+        "name": "",
+        "bbox": [
+          130.476898634,
+          32.57558828300006,
+          130.51083418100006,
+          32.60972728100006
+        ],
+        "points": 16
+      },
+      {
+        "i": 1580,
+        "name": "",
+        "bbox": [
+          129.7440698580001,
+          32.64911530200004,
+          129.7568465500001,
+          32.66636790600006
+        ],
+        "points": 7
+      },
+      {
+        "i": 1581,
+        "name": "",
+        "bbox": [
+          131.80917402400007,
+          32.651597398000035,
+          131.83757571700005,
+          32.67422109600005
+        ],
+        "points": 18
+      },
+      {
+        "i": 1582,
+        "name": "",
+        "bbox": [
+          129.7602645190001,
+          32.68960195500006,
+          129.78532962300005,
+          32.715725002000056
+        ],
+        "points": 11
+      }
+    ],
+    "korea": []
+  },
+  "ne_10m_rivers_lake_centerlines": {
+    "version": "5.0.0",
+    "shapeRecords": 1473,
+    "dbfRecords": 1473,
+    "shapeType": 3,
+    "fields": [
+      "dissolve",
+      "scalerank",
+      "featurecla",
+      "name",
+      "name_alt",
+      "rivernum",
+      "note",
+      "min_zoom",
+      "name_en",
+      "min_label",
+      "ne_id",
+      "label",
+      "wikidataid",
+      "name_ar",
+      "name_bn",
+      "name_de",
+      "name_es",
+      "name_fr",
+      "name_el",
+      "name_hi",
+      "name_hu",
+      "name_id",
+      "name_it",
+      "name_ja",
+      "name_ko",
+      "name_nl",
+      "name_pl",
+      "name_pt",
+      "name_ru",
+      "name_sv",
+      "name_tr",
+      "name_vi",
+      "name_zh",
+      "name_fa",
+      "name_he",
+      "name_uk",
+      "name_ur",
+      "name_zht"
+    ],
+    "bboxMatches": 3,
+    "bboxSamples": [
+      {
+        "i": 200,
+        "name": "Nakdong\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          128.241455078125,
+          35.135186980516956,
+          129.09853515625002,
+          37.04201080936912
+        ],
+        "points": 190
+      },
+      {
+        "i": 469,
+        "name": "Namhan\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          127.18310546875,
+          36.952752996869116,
+          128.87890625,
+          37.58258698124412
+        ],
+        "points": 146
+      },
+      {
+        "i": 506,
+        "name": "Han\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+        "bbox": [
+          126.75546875000003,
+          37.50568268436912,
+          127.18310546875,
+          37.63788483280662
+        ],
+        "points": 29
+      }
+    ],
+    "korea": []
+  },
+  "ne_10m_lakes": {
+    "version": "5.0.0",
+    "shapeRecords": 1355,
+    "dbfRecords": 1355,
+    "shapeType": 5,
+    "fields": [
+      "featurecla",
+      "scalerank",
+      "name",
+      "name_abb",
+      "name_alt",
+      "note",
+      "delta",
+      "dam_name",
+      "year",
+      "admin",
+      "min_zoom",
+      "min_label",
+      "label",
+      "wikidataid",
+      "name_ar",
+      "name_bn",
+      "name_de",
+      "name_en",
+      "name_es",
+      "name_fr",
+      "name_el",
+      "name_hi",
+      "name_hu",
+      "name_id",
+      "name_it",
+      "name_ja",
+      "name_ko",
+      "name_nl",
+      "name_pl",
+      "name_pt",
+      "name_ru",
+      "name_sv",
+      "name_tr",
+      "name_vi",
+      "name_zh",
+      "ne_id",
+      "name_fa",
+      "name_he",
+      "name_uk",
+      "name_ur",
+      "name_zht"
+    ],
+    "bboxMatches": 0,
+    "bboxSamples": [],
+    "korea": []
+  },
+  "ne_10m_geography_regions_elevation_points": {
+    "version": "5.0.0",
+    "shapeRecords": 711,
+    "dbfRecords": 711,
+    "shapeType": 1,
+    "fields": [
+      "scalerank",
+      "featurecla",
+      "name",
+      "elevation",
+      "comment",
+      "name_alt",
+      "lat_y",
+      "long_x",
+      "nation1",
+      "nation2",
+      "note",
+      "region",
+      "subregion",
+      "min_zoom",
+      "label",
+      "wikidataid",
+      "name_ar",
+      "name_bn",
+      "name_de",
+      "name_en",
+      "name_es",
+      "name_fr",
+      "name_el",
+      "name_hi",
+      "name_hu",
+      "name_id",
+      "name_it",
+      "name_ja",
+      "name_ko",
+      "name_nl",
+      "name_pl",
+      "name_pt",
+      "name_ru",
+      "name_sv",
+      "name_tr",
+      "name_vi",
+      "name_zh",
+      "ne_id",
+      "name_fa",
+      "name_he",
+      "name_uk",
+      "name_ur",
+      "name_zht"
+    ],
+    "bboxMatches": 5,
+    "bboxSamples": [
+      {
+        "i": 185,
+        "name": "Sorak-san",
+        "bbox": [
+          128.47293425758974,
+          38.14191081275379,
+          128.47293425758974,
+          38.14191081275379
+        ],
+        "points": 1
+      },
+      {
+        "i": 186,
+        "name": "Chiri-san",
+        "bbox": [
+          127.73045628164957,
+          35.33679654482352,
+          127.73045628164957,
+          35.33679654482352
+        ],
+        "points": 1
+      },
+      {
+        "i": 193,
+        "name": "Unzen-dake",
+        "bbox": [
+          130.29435204929072,
+          32.75658257990897,
+          130.29435204929072,
+          32.75658257990897
+        ],
+        "points": 1
+      },
+      {
+        "i": 278,
+        "name": "Kuju-san",
+        "bbox": [
+          131.25001677079788,
+          33.08007872338111,
+          131.25001677079788,
+          33.08007872338111
+        ],
+        "points": 1
+      },
+      {
+        "i": 296,
+        "name": "Halla-san",
+        "bbox": [
+          126.52000148984368,
+          33.359992354828485,
+          126.52000148984368,
+          33.359992354828485
+        ],
+        "points": 1
+      }
+    ],
+    "korea": []
+  }
+}

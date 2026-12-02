@@ -1,0 +1,67 @@
+{
+  "nodeCount": 30,
+  "nodeIdsMatch": true,
+  "graphHash": "d64ab128fc9d88e30412a1018bf2e27fa63e87103ac8321b893132fae63a37d3",
+  "graphUnchanged": true,
+  "allMapGeo": true,
+  "sourceLandMissing": [],
+  "displayLandMissing": [],
+  "mapLayers": {
+    "landParts": 53,
+    "coastParts": 53,
+    "riverCount": 3,
+    "peakCount": 3,
+    "insets": [
+      {
+        "id": "jej",
+        "x": 285,
+        "y": 598,
+        "w": 150,
+        "h": 74
+      },
+      {
+        "id": "ulg",
+        "x": 406,
+        "y": 8,
+        "w": 44,
+        "h": 42
+      }
+    ]
+  },
+  "tapRoundTrips": [
+    {
+      "w": 352,
+      "h": 580,
+      "points": 30,
+      "ok": true
+    },
+    {
+      "w": 360,
+      "h": 650,
+      "points": 30,
+      "ok": true
+    },
+    {
+      "w": 390,
+      "h": 844,
+      "points": 30,
+      "ok": true
+    },
+    {
+      "w": 1280,
+      "h": 720,
+      "points": 30,
+      "ok": true
+    },
+    {
+      "w": 1280,
+      "h": 760,
+      "points": 30,
+      "ok": true
+    }
+  ],
+  "seaEdges": 10,
+  "seaCrossLand": [],
+  "landEdges": 52,
+  "landCrossSea": []
+}

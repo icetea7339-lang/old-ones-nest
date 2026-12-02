@@ -1,0 +1,13 @@
+const fs=require('fs'),path=require('path');
+const root='design/map/source/extracted';
+function shp(name){const b=fs.readFileSync(path.join(root,name,name+'.shp'));let o=100,a=[];while(o+8<=b.length){const l=b.readUInt32BE(o+4)*2,c=b.subarray(o+8,o+8+l),t=c.readInt32LE(0);if(t===0){o+=8+l;continue}let parts=[];if(t===3||t===5){const np=c.readInt32LE(36),n=c.readInt32LE(40),base=44,pp=base+np*4,idx=[];for(let i=0;i<np;i++)idx.push(c.readInt32LE(base+i*4));idx.push(n);const pts=[];for(let i=0;i<n;i++)pts.push([c.readDoubleLE(pp+i*16),c.readDoubleLE(pp+i*16+8)]);for(let i=0;i<np;i++)parts.push(pts.slice(idx[i],idx[i+1]));}else if(t===1)parts=[[[c.readDoubleLE(4),c.readDoubleLE(12)]]];a.push({t,parts});o+=8+l}return a}
+function dbf(name){const b=fs.readFileSync(path.join(root,name,name+'.dbf')),n=b.readUInt32LE(4),h=b.readUInt16LE(8),r=b.readUInt16LE(10),f=[];for(let o=32;o<h-1&&b[o]!==13;o+=32){let e=o;while(e<o+11&&b[e])e++;f.push({name:b.toString('ascii',o,e),len:b[o+16],type:String.fromCharCode(b[o+11])})}const a=[];for(let i=0;i<n;i++){let o=h+i*r+1,row={};for(const q of f){let v=new TextDecoder('utf-8').decode(b.subarray(o,o+q.len)).replace(/\0/g,'').trim();row[q.name]=q.type==='N'||q.type==='F'?(v===''?null:Number(v)):v;o+=q.len}a.push(row)}return a}
+const countries=shp('ne_10m_admin_0_countries'), countryRows=dbf('ne_10m_admin_0_countries'), k=countries.findIndex((_,i)=>countryRows[i].ADM0_A3==='KOR');
+const rings=countries[k].parts;
+const box=r=>[Math.min(...r.map(p=>p[0])),Math.min(...r.map(p=>p[1])),Math.max(...r.map(p=>p[0])),Math.max(...r.map(p=>p[1]))];
+const info=rings.map((r,i)=>({i,n:r.length,b:box(r),a:Math.abs(r.reduce((s,p,j)=>s+p[0]*r[(j+1)%r.length][1]-r[(j+1)%r.length][0]*p[1],0)/2)})).sort((a,b)=>b.a-a.a);
+const selected=info.filter(q=>q.b[0]>130||q.b[2]>131||q.i===3||q.i===0).map(q=>({...q,b:q.b.map(x=>+x.toFixed(5)),a:+q.a.toFixed(6)}));
+const coast=shp('ne_10m_coastline');const local=coast.flatMap((g,i)=>g.parts.map((p,j)=>({i,j,n:p.length,b:box(p)}))).filter(q=>q.b[0]<132&&q.b[2]>124&&q.b[1]<39&&q.b[3]>33);
+const river=shp('ne_10m_rivers_lake_centerlines'), rrows=dbf('ne_10m_rivers_lake_centerlines');
+const names=[];for(let i=0;i<river.length;i++){const name=rrows[i].name||rrows[i].name_en||rrows[i].NAME||'';if(['Han','Namhan','Nakdong'].includes(name))names.push({i,name,parts:river[i].parts.map(p=>({n:p.length,b:box(p)}))})}
+console.log(JSON.stringify({version:fs.readFileSync(path.join(root,'ne_10m_coastline','ne_10m_coastline.VERSION.txt'),'utf8').trim(),parts:rings.length,total:ringS=rings.reduce((s,r)=>s+r.length,0),selected,coastLocalLines:local.length,coastLocalPointCount:local.reduce((s,q)=>s+q.n,0),rivers:names},null,2));

@@ -1,0 +1,1 @@
+const fs=require('fs'),p='tmp/sea_route_failures.cjs';let s=fs.readFileSync(p,'utf8');const marker="const R=ctx.RISE,D=R.D;";s=s.replace(marker,marker+"const generatedSea=JSON.parse(fs.readFileSync('tmp/rise_sea_via_generated.json','utf8'));for(const[k,v]of Object.entries(generatedSea))if(Array.isArray(v)&&k!=='bus-uls')D.WORLD.via[k]=v;");fs.writeFileSync(p,s)

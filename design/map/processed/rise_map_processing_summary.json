@@ -1,0 +1,57 @@
+{
+  "sourceCountryFeature": 24,
+  "originalParts": 53,
+  "originalPoints": 3060,
+  "landPoints": 1681,
+  "coastCandidateLines": 65,
+  "coastSelectedRuns": 53,
+  "coastPoints": 1308,
+  "coastToleranceDeg": 0.006,
+  "landToleranceDeg": 0.004,
+  "rivers": [
+    {
+      "name": "Nakdong",
+      "points": 114
+    },
+    {
+      "name": "Namhan",
+      "points": 89
+    },
+    {
+      "name": "Han",
+      "points": 10
+    }
+  ],
+  "peaks": [
+    {
+      "name": "Sorak-san",
+      "elevation": 1708,
+      "coordinate": [
+        128.472934,
+        38.141911
+      ]
+    },
+    {
+      "name": "Chiri-san",
+      "elevation": 1915,
+      "coordinate": [
+        127.730456,
+        35.336797
+      ]
+    },
+    {
+      "name": "Halla-san",
+      "elevation": 1950,
+      "coordinate": [
+        126.520001,
+        33.359992
+      ]
+    }
+  ],
+  "landBounds": [
+    126.12818444100003,
+    34.292222398000035,
+    129.587250196,
+    38.624335028000075
+  ]
+}

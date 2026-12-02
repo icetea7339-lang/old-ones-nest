@@ -1,0 +1,89 @@
+{
+  "scriptCount": 3,
+  "syntax": "ok",
+  "cases": [
+    {
+      "old": "sea",
+      "seed": 20261201,
+      "started": true,
+      "hash": "374e860f844a7070e9b96c58471310ba37f3482e0bb67f7efbe538279b57b570",
+      "roundtrip": true,
+      "version": 3,
+      "stage": "play",
+      "day": 180,
+      "matchesBaseline": true
+    },
+    {
+      "old": "fallen",
+      "seed": 20261238,
+      "started": true,
+      "hash": "a267f763e14ac6b7f28eafc34b7c304e59e9f1673a5ab9763e65408c743262b9",
+      "roundtrip": true,
+      "version": 3,
+      "stage": "play",
+      "day": 180,
+      "matchesBaseline": true
+    },
+    {
+      "old": "deep",
+      "seed": 20261275,
+      "started": true,
+      "hash": "db113ac6a7b951482f2e9351f85f729d3063550f498d0a7efbbc776c9a2af5d6",
+      "roundtrip": true,
+      "version": 3,
+      "stage": "play",
+      "day": 180,
+      "matchesBaseline": true
+    },
+    {
+      "old": "king",
+      "seed": 20261312,
+      "started": true,
+      "hash": "2f37ef617a6cce873d515e798e5255a89906ea5a9392e3a7e1be64e37f26f38d",
+      "roundtrip": true,
+      "version": 3,
+      "stage": "play",
+      "day": 180,
+      "matchesBaseline": true
+    },
+    {
+      "old": "gate",
+      "seed": 20261349,
+      "started": true,
+      "hash": "2a7ec524dbcb03276f0cb5df9f14b5bc6deec0207a5d4952448cd178a1827efa",
+      "roundtrip": true,
+      "version": 3,
+      "stage": "play",
+      "day": 180,
+      "matchesBaseline": true
+    }
+  ],
+  "eventDeterministic": {
+    "eventId": "e01",
+    "faces": [
+      3,
+      6,
+      4,
+      4
+    ],
+    "win": true,
+    "removed": true
+  },
+  "metaCompatibility": "passed",
+  "endings": {
+    "win": {
+      "kind": "twist",
+      "first": true,
+      "second": false,
+      "played": 1,
+      "wins": 1
+    },
+    "loss": {
+      "kind": "seal",
+      "first": true,
+      "second": false,
+      "played": 1,
+      "wins": 0
+    }
+  }
+}

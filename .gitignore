@@ -1,3 +1,10 @@
 PLAY-GAME.html
 proto/index.html
 proto/nest.html
+
+/design/map/source/
+/tmp/docx/render/
+/tmp/package/
+/tmp/ui_review_capture/
+/tmp/*.jpg
+/tmp/*.zip

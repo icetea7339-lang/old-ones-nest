@@ -1,0 +1,67 @@
+{
+  "syntax": [
+    {
+      "i": 0,
+      "ok": true
+    },
+    {
+      "i": 1,
+      "ok": true
+    },
+    {
+      "i": 2,
+      "ok": true
+    }
+  ],
+  "runHashesMatch": true,
+  "saveRoundtrips": true,
+  "gameRulesGraphHashMatch": true,
+  "nodeCountNow": 30,
+  "nodeIdsMatch": true,
+  "storageAllPass": true,
+  "storageResult": {
+    "staleFallback": {
+      "oldRecoveryRev": 5,
+      "primaryRev": 6,
+      "loadedRev": 6,
+      "embeddedOldGame": true,
+      "pass": true
+    },
+    "fallbackWrite": {
+      "saveReturned": true,
+      "rev": 9,
+      "embeddedGame": true,
+      "reloadRev": 9,
+      "pass": true
+    },
+    "endingRetry": {
+      "firstOk": false,
+      "stillUnrecorded": true,
+      "secondOk": true,
+      "thirdOk": true,
+      "played": 1,
+      "wins": 1,
+      "records": 1,
+      "pass": true
+    },
+    "corrupted": {
+      "cases": [
+        {
+          "kind": "event queue",
+          "primaryPreserved": true,
+          "uiValid": false,
+          "discarded": true,
+          "notice": true
+        },
+        {
+          "kind": "card",
+          "primaryPreserved": true,
+          "uiValid": false,
+          "discarded": true,
+          "notice": true
+        }
+      ],
+      "pass": true
+    }
+  }
+}
