@@ -140,11 +140,14 @@
     else render();
   }
 
-  function exportRaw() {
-    const url = URL.createObjectURL(new Blob([slot.raw], { type: 'text/plain;charset=utf-8' }));
+  function exportRaw() { downloadSave(slot.raw, 'gii.sim.v1.txt'); }
+
+  function downloadSave(raw, filename) {
+    if (typeof raw !== 'string') return;
+    const url = URL.createObjectURL(new Blob([raw], { type: 'text/plain;charset=utf-8' }));
     const link = el('a');
     link.href = url;
-    link.download = 'gii.sim.v1.txt';
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -225,6 +228,15 @@
       needList(npc),
       el('h3', '가방'), statList(npc.bag),
     ];
+    const feeling = ai.emotion(world,npc);
+    content.push(el('h3','감정과 인간관계'),el('p','기분 '+feeling.mood+' / 100 · 외로움 '+feeling.loneliness+' / 100'));
+    const ties = ai.relationships(world,npc).sort((a,b)=>b.bond-a.bond);
+    if (ties.length) content.push(el('ul',ties.map(r=>{
+      const other=world.npcs.find(n=>n.id===r.peer);
+      const bond=r.bond>=60?'절친':r.bond>=20?'친구':r.bond<=-20?'불편한 사이':'아는 사이';
+      return el('li',(other?personName(other):'#'+r.peer)+' · '+bond+' ('+r.bond+') · 교류 '+r.meetings+'회 / 도움 '+r.help+'회 / 다툼 '+r.conflicts+'회');
+    })));
+    else content.push(el('p','아직 다른 주민과 교류한 기억이 없습니다.'));
     if (npc.memories.length) {
       content.push(el('h3', '기억'), el('ul', npc.memories.slice(-6).reverse().map((entry) =>
         el('li', time(entry.tick) + ' · ' + names[entry.action] + ' · ' + (entry.kind === 'used' ? '이용함' : '관찰함')))));
@@ -338,6 +350,9 @@
       case 'out': return actor + reasons[entry.reason] + ' 가지고 나간 것 · ' + countStock(entry.stock) + '.';
       case 'blocked': return power + ' · 조건이 바뀌어 영력을 쓰지 않았습니다.';
       case 'abandon': return place + ' 공사가 멈췄습니다. 이미 쓴 목재는 돌아오지 않습니다.';
+      case 'talk': return actor + entry.peerName + ' #' + entry.peer + '와 이야기를 나눴습니다.';
+      case 'help': return actor + entry.peerName + ' #' + entry.peer + '에게 ' + resource + ' 1을 나눠 주었습니다.';
+      case 'dispute': return actor + entry.peerName + ' #' + entry.peer + '와 부족한 자원을 두고 다퉜습니다.';
       default: return '';
     }
   }
@@ -348,6 +363,8 @@
     byId('world').hidden = !world;
     byId('new-world').disabled = Boolean(slot.problem || invalid);
     byId('save').disabled = !world || Boolean(slot.problem || invalid);
+    byId('export-save').disabled = typeof slot.raw !== 'string';
+    byId('export-legacy').disabled = !slot.legacyBackup;
     if (!world) return;
     const npc = world.npcs.find((npc) => npc.id === person);
     if (npc) tile = npc.tile;
@@ -438,6 +455,8 @@
   byId('cancel').addEventListener('click', () => byId('confirm').close());
   byId('new-world').addEventListener('click', changeSeed);
   byId('save').addEventListener('click', () => { persist(); render(); });
+  byId('export-save').addEventListener('click', exportRaw);
+  byId('export-legacy').addEventListener('click', () => downloadSave(slot.legacyBackup, 'gii-before-v14.txt'));
   byId('rustle').addEventListener('click', () => cast('rustle'));
   byId('personal').addEventListener('click', () => cast(sim.personalPower[world.player.form]));
   for (const button of document.querySelectorAll('[data-speed]')) {

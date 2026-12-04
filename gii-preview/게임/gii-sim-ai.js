@@ -49,6 +49,25 @@
     };
   }
 
+  function relationships(state, npc) {
+    return (state.social || []).filter(r => r.a === npc.id || r.b === npc.id)
+      .map(r => ({ ...r, peer: r.a === npc.id ? r.b : r.a }));
+  }
+
+  function emotion(state, npc) {
+    const p = profile(state, npc);
+    const ties = relationships(state, npc);
+    const last = Math.max(npc.arrived, ...ties.map(r => r.last));
+    const friends = ties.filter(r => r.bond >= 20).length;
+    const loneliness = Math.max(0, Math.min(100,
+      Math.round((state.tick - last) * (.20 + p.sociability / 160) - friends * 8)));
+    const support = ties.reduce((sum,r) => sum + r.bond, 0);
+    const mood = Math.max(0, Math.min(100, Math.round(82 -
+      npc.needs.hunger * .24 - npc.needs.thirst * .28 - npc.needs.tired * .18 -
+      loneliness * .24 + Math.max(-18,Math.min(18,support * .25)))));
+    return { mood, loneliness, friends };
+  }
+
   function preferredRest(state, npc, paths, p, center) {
     const hour = ((state.tick + 36) % 144) / 6;
     const home = npc.home !== null && paths.distance[npc.home] >= 0 ? npc.home : npc.tile;
@@ -65,10 +84,13 @@
     const pauseLength = p.diligence >= 70 ? .5 : p.diligence >= 45 ? 1 : 1.5;
     const lunch = hour >= pauseStart && hour < pauseStart + pauseLength;
     const evening = hour >= 17 + (p.diligence >= 70 ? 2 : 0) && hour < 20.5;
-    if (lunch || evening && p.sociability >= 42) {
+    const feelings = emotion(state,npc);
+    const friendHere = center !== null && relationships(state,npc).some(r => r.bond >= 20 &&
+      state.npcs.some(other => other.id === r.peer && other.tile === center));
+    if (lunch || evening && (p.sociability >= 42 || feelings.loneliness >= 50 || friendHere)) {
       const join = center !== null && paths.distance[center] >= 0 &&
         paths.distance[center] <= (p.sociability >= 65 ? 6 : 3) &&
-        (p.sociability >= 55 || p.sociability >= 35 && (day + npc.id) % 3 === 0);
+        (p.sociability >= 55 || friendHere || feelings.loneliness >= 50 || p.sociability >= 35 && (day + npc.id) % 3 === 0);
       const target = join ? center : home;
       if (lunch && npc.needs.tired >= 25 && !join) return task('rest', target, 'tired');
       if (join || lunch) return task('wait', target, 'wait');
@@ -149,6 +171,25 @@
     return task('rest', home, need);
   }
 
+  function projected(id) {
+    const [c,r] = map.xy(id);
+    return [c + .5 * (r & 1), r];
+  }
+
+  function villageSitePenalty(state,id,kind) {
+    const [x,y] = projected(id), [hx,hy] = projected(state.world.host);
+    const buildings = state.structures.filter(b => b.kind !== 'field');
+    // Leave the front of the sacred object open where alternatives exist.
+    const hostCover = kind !== 'field' && y >= hy && y-hy <= 2 && Math.abs(x-hx) <= 1.05 ? 18 : 0;
+    const crowded = kind === 'field' ? 0 : buildings.reduce((sum,b)=>{
+      const [bx,by] = projected(b.tile);
+      return sum + (Math.abs(x-bx) < .8 && Math.abs(y-by) <= 1 ? 7 :
+        map.adjacent(id,b.tile) ? 2.5 : 0);
+    },0);
+    const open = map.neighbors[id].filter(n=>map.farmland(state.world.tiles[n]) && !building(state,n)).length;
+    return hostCover + crowded + (kind==='field'?0:Math.max(0,3-open)*2);
+  }
+
   function siteFor(state, paths, kind, around) {
     const { world } = state;
     const homePath = around === null ? null : map.search(world, around, 6);
@@ -163,13 +204,13 @@
         near.some((tile) => map.banks(world, tile).some((river) => world.tiles[river].resources.water > 0) ||
           world.tiles[tile].cache > 0);
     });
-    if (!centerPath) return candidates[0];
+    if (!centerPath) return candidates.sort((a,b)=>(paths.distance[a]+villageSitePenalty(state,a,kind))-(paths.distance[b]+villageSitePenalty(state,b,kind)) || a-b)[0];
     const score = id => {
       const distance = centerPath.distance[id];
       if (distance < 0) return 10000 + paths.distance[id];
       const ideal = kind === 'field' ? 3 : 1;
       const waterBonus = kind === 'field' && map.banks(world, id).length ? -4 : 0;
-      return Math.abs(distance - ideal) * 3 + paths.distance[id] * .75 + waterBonus;
+      return Math.abs(distance - ideal) * 3 + paths.distance[id] * .75 + waterBonus + villageSitePenalty(state,id,kind);
     };
     return candidates.sort((a,b) => score(a)-score(b) || a-b)[0];
   }
@@ -267,7 +308,7 @@
   }
 
   const api = { duties, reasons, costs, work, bagMax, storeMax, traits, roles, purposes, building, warehouse,
-    strongestNeed, task, decide, plaza, profile, preferredRest };
+    strongestNeed, task, decide, plaza, profile, preferredRest, relationships, emotion, villageSitePenalty };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GiiSimAI = api;
 })(globalThis, typeof module === 'object' && module.exports ? require('./gii-sim-world.js') : globalThis.GiiSimWorld);

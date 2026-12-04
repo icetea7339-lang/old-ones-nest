@@ -2,14 +2,14 @@
   'use strict';
 
   const version = 1;
-  const rulesVersion = 1;
+  const rulesVersion = 2;
   const maxPeople = 8;
   const historyLimit = 100;
   const memoriesLimit = 18;
   const needs = ['hunger', 'thirst', 'tired'];
   const accounts = ['initial', 'inflow', 'regrown', 'crops', 'gifts', 'consumed', 'built', 'outflow'];
   const events = ['in', 'route', 'gather', 'eat', 'drink', 'sleep', 'build', 'built', 'settle',
-    'plant', 'ripe', 'harvest', 'deposit', 'withdraw', 'miracle', 'observe', 'use', 'out', 'blocked', 'abandon'];
+    'plant', 'ripe', 'harvest', 'deposit', 'withdraw', 'miracle', 'observe', 'use', 'out', 'blocked', 'abandon', 'talk', 'help', 'dispute'];
   const powers = {
     rustle: { cost: 1 },
     warmth: { cost: 2, form: 'stone' },
@@ -51,7 +51,7 @@
     const { world, form, rng } = map.create(seed);
     const state = {
       version, rulesVersion, seed, rng, tick: 0, revision: 1, world,
-      npcs: [], structures: [], resources: Object.fromEntries(accounts.map((account) => [account, map.stock()])),
+      npcs: [], structures: [], social: [], resources: Object.fromEntries(accounts.map((account) => [account, map.stock()])),
       player: { form, energy: 5, cooldowns: { rustle: 0, [personalPower[form]]: 0 }, glimmerUntil: 0 },
       pending: null, nextVisitor: 0, nextPerson: 1, nextEvent: 1, history: [],
     };
@@ -343,6 +343,65 @@
     return false;
   }
 
+  // A pair can interact at most once per six ticks. No interactions in transit.
+  // Transfers move real stock, so total resource accounting stays unchanged.
+  function socialStep(state) {
+    const active = new Set(state.npcs.map(n => n.id));
+    state.social = state.social.filter(r => active.has(r.a) && active.has(r.b));
+    let changed = false;
+    const used = new Set();
+    for (let i = 0; i < state.npcs.length; i++) {
+      const a = state.npcs[i];
+      for (let j = i + 1; j < state.npcs.length; j++) {
+        const b = state.npcs[j];
+        if (used.has(a.id) || used.has(b.id) || a.tile !== b.tile ||
+            a.last?.tick !== state.tick || b.last?.tick !== state.tick ||
+            a.last.kind !== 'work' || b.last.kind !== 'work' ||
+            [a,b].some(n => ['rest','leave'].includes(n.last.action))) continue;
+        let r = state.social.find(r => r.a === a.id && r.b === b.id);
+        if (r && state.tick - r.last < 6) continue;
+        const pa = ai.profile(state,a), pb = ai.profile(state,b);
+        const bond = r?.bond ?? 0;
+        let kind = null, actor = a, peer = b, resource = null;
+        // A hungry/thirsty neighbour with no supplies can receive real help.
+        for (const [giver,receiver,p] of [[a,b,pa],[b,a,pb]]) {
+          if (giver.needs.hunger >= 65 || giver.needs.thirst >= 65 ||
+              p.sociability + bond < 40) continue;
+          resource = ['water','food'].find(k => receiver.bag[k] === 0 &&
+            receiver.needs[k === 'water' ? 'thirst' : 'hunger'] >= 45 &&
+            giver.bag[k] >= (p.caution >= 65 ? 4 : 3));
+          if (resource) { actor=giver;peer=receiver;kind='help';break; }
+        }
+        if (!kind && a.last.action === b.last.action &&
+            ['wood','forage'].includes(a.last.action)) {
+          const key = a.last.action === 'wood' ? 'wood' : 'food';
+          const scarcity = state.world.tiles[a.tile].resources[key] <= 1;
+          if (scarcity && (pa.caution + pb.caution >= 125 || bond < -10)) kind='dispute';
+        }
+        if (!kind && a.last.action === 'wait' && b.last.action === 'wait' &&
+            pa.sociability + pb.sociability + bond >= 75 &&
+            Math.max(a.needs.hunger,a.needs.thirst,b.needs.hunger,b.needs.thirst) < 70) kind='talk';
+        if (!kind) continue;
+        if (!r) {
+          r={a:a.id,b:b.id,bond:0,meetings:0,help:0,conflicts:0,last:state.tick,kind};
+          state.social.push(r);
+        }
+        r.last=state.tick;r.kind=kind;r.meetings++;
+        if (kind === 'help') {
+          actor.bag[resource]--;peer.bag[resource]++;
+          r.help++;r.bond=Math.min(100,r.bond+12);
+        } else if (kind === 'dispute') {
+          r.conflicts++;r.bond=Math.max(-100,r.bond-8);
+        } else r.bond=Math.min(100,r.bond+3+(pa.sociability+pb.sociability>=130?1:0));
+        log(state,kind,{actor:actor.id,name:actor.name,peer:peer.id,peerName:peer.name,at:actor.tile,
+          ...(kind==='help'?{resource,amount:1}:{})});
+        used.add(a.id);used.add(b.id);changed=true;
+      }
+    }
+    state.social.sort((a,b)=>a.a-b.a||a.b-b.b);
+    return changed;
+  }
+
   function step(state) {
     state.tick++;
     state.revision++;
@@ -353,11 +412,12 @@
     for (const npc of state.npcs) {
       if (action(state, npc, map.search(state.world, npc.tile))) checkpoint = true;
     }
+    if (socialStep(state)) checkpoint = true;
     return checkpoint;
   }
 
   const api = { version, rulesVersion, maxPeople, historyLimit, memoriesLimit, needs, accounts, events, eventActions,
-    powers, personalPower, dayTime, newWorld, sumStock, audit, nearby, offer, queue, step };
+    powers, personalPower, dayTime, newWorld, sumStock, audit, nearby, offer, queue, step, socialStep };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GiiSim = api;
 })(globalThis,

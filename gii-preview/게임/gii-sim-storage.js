@@ -2,6 +2,7 @@
   'use strict';
 
   const key = 'gii.sim.v1';
+  const backupKey = key + '.legacy-v1';
   const integer = (value, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value) && value >= min && value <= max;
   const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
   const shape = (value, keys) => object(value) && Object.keys(value).length === keys.length &&
@@ -32,6 +33,9 @@
     out: ['actor', 'name', 'at', 'reason', 'stock'],
     blocked: ['action', 'at'],
     abandon: ['actor', 'name', 'at', 'action'],
+    talk: ['actor','name','peer','peerName','at'],
+    help: ['actor','name','peer','peerName','at','resource','amount'],
+    dispute: ['actor','name','peer','peerName','at'],
   };
   const withStock = ['giftFood', 'cache', 'resources'];
 
@@ -123,13 +127,16 @@
   function validEvent(item, state, before) {
     if (!object(item)) return false;
     const fields = item.type === 'miracle' ? ['action', 'at', 'amount', ...(Object.hasOwn(item, 'resource') ? ['resource'] : [])] : groups[item.type];
+    if (['talk','help','dispute'].includes(item.type) && state.rulesVersion === 1) return false;
+    if (item.type === 'help' && (item.amount !== 1 || !['food','water'].includes(item.resource))) return false;
     return Array.isArray(fields) && shape(item, ['id', 'tick', 'type', ...fields]) &&
       integer(item.id, 1, state.nextEvent - 1) && (!before || (before.id + 1 === item.id && before.tick <= item.tick)) &&
       integer(item.tick, 1, state.tick) &&
       fields.every((field) => {
         switch (field) {
           case 'actor': return integer(item.actor, 1, state.nextPerson - 1);
-          case 'name': return shortText(item.name);
+          case 'name': case 'peerName': return shortText(item[field]);
+          case 'peer': return integer(item.peer,1,state.nextPerson-1) && item.peer !== item.actor;
           case 'at': case 'target': return tileId(item[field]);
           case 'reason': return ai.reasons.includes(item.reason);
           case 'action': return sim.eventActions.includes(item.action);
@@ -142,10 +149,10 @@
       });
   }
 
-  function valid(state) {
+  function valid(state, legacy = false) {
     if (!shape(state, ['version', 'rulesVersion', 'seed', 'rng', 'tick', 'revision', 'world', 'npcs', 'structures',
-      'resources', 'player', 'pending', 'nextVisitor', 'nextPerson', 'nextEvent', 'history']) ||
-        state.version !== sim.version || state.rulesVersion !== sim.rulesVersion ||
+      'resources', 'player', 'pending', 'nextVisitor', 'nextPerson', 'nextEvent', 'history', ...(legacy ? [] : ['social'])]) ||
+        state.version !== sim.version || state.rulesVersion !== (legacy ? 1 : sim.rulesVersion) ||
         !map.uint32(state.seed) || !map.uint32(state.rng) || !integer(state.tick, 0, 100000000) ||
         !integer(state.revision, state.tick + 1) || !integer(state.nextVisitor, state.tick + 1, state.tick + 24) ||
         !integer(state.nextPerson, 1, state.tick + 1) || !integer(state.nextEvent, 1) ||
@@ -159,6 +166,14 @@
         !state.npcs.every((npc, index) => validNpc(npc, state) && (index === 0 || state.npcs[index - 1].id < npc.id))) return false;
     if (state.pending && sim.offer(state, state.pending.action, true)) return false;
     const people = new Map(state.npcs.map((npc) => [npc.id, npc]));
+    if (!legacy && (!Array.isArray(state.social) || state.social.length > sim.maxPeople*(sim.maxPeople-1)/2 ||
+      !state.social.every((r,i) => shape(r,['a','b','bond','meetings','help','conflicts','last','kind']) &&
+        people.has(r.a) && people.has(r.b) && r.a < r.b && integer(r.bond,-100,100) &&
+        integer(r.meetings,1,state.tick) && integer(r.help,0,r.meetings) &&
+        integer(r.conflicts,0,r.meetings-r.help) && integer(r.last,Math.max(people.get(r.a).arrived,people.get(r.b).arrived),state.tick) &&
+        ['talk','help','dispute'].includes(r.kind) && (r.kind !== 'help' || r.help > 0) &&
+        (r.kind !== 'dispute' || r.conflicts > 0) &&
+        (i===0 || state.social[i-1].a < r.a || state.social[i-1].a === r.a && state.social[i-1].b < r.b)))) return false;
     if (!Array.isArray(state.structures) || state.structures.length > map.count ||
         !state.structures.every((item) => validStructure(item, state, people)) ||
         new Set(state.structures.map((item) => item.tile)).size !== state.structures.length ||
@@ -182,11 +197,13 @@
     if (typeof raw !== 'string' || raw.length > 400000) return null;
     try {
       const { savedAt, ...state } = JSON.parse(raw);
-      if (!integer(savedAt, 1) || !valid(state)) return null;
+      const legacy = state.rulesVersion === 1;
+      if (!integer(savedAt, 1) || !valid(state,legacy)) return null;
       const baseline = map.create(state.seed);
       if (baseline.form !== state.player.form || baseline.world.host !== state.world.host ||
           baseline.world.entry !== state.world.entry || baseline.world.name !== state.world.name ||
           !baseline.world.tiles.every((tile) => tile.terrain === state.world.tiles[tile.id].terrain)) return null;
+      if (legacy) { state.rulesVersion = sim.rulesVersion; state.social = []; }
       return { savedAt, state };
     } catch {
       return null;
@@ -231,6 +248,13 @@
             pending = null;
             problem = 'conflict';
             return false;
+          }
+          // Preserve the exact legacy bytes before the first v2 write. A
+          // failed backup is a failed write; the original slot stays intact.
+          if (raw !== null && snapshot && JSON.parse(raw).rulesVersion === 1) {
+            if (storage.getItem(backupKey) !== raw) storage.setItem(backupKey,raw);
+            if (storage.getItem(backupKey) !== raw) { problem = 'write'; return false; }
+            if (storage.getItem(key) !== raw) { pending = null; problem = 'conflict'; return false; }
           }
           pending.attempted = true;
           if (pending.raw === null) storage.removeItem(key);
@@ -279,13 +303,14 @@
     return {
       initial: state, load, check, write, retry, resetCorrupt,
       get raw() { return raw; },
+      get legacyBackup() { try { return getStorage().getItem(backupKey); } catch { return null; } },
       get problem() { return problem; },
       get savedAt() { return snapshot?.savedAt ?? null; },
       get savedRevision() { return savedRevision; },
     };
   }
 
-  const api = { key, valid, encode, decode, slot };
+  const api = { key, backupKey, valid, encode, decode, slot };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GiiSimStorage = api;
 })(globalThis,

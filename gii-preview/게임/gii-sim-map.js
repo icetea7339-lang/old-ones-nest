@@ -97,6 +97,28 @@
       item.y - item.size * .72 < h.y - 12) ? .30 : 1;
   }
 
+  function hostOcclusion(item, host) {
+    if (!host || item.host || item.y < host.y) return 1;
+    // Conservative projected silhouette bounds; mountains and roof sprites
+    // may cover the object even if their feet lie on another hex.
+    const top = item.y - item.size * foot;
+    const half = item.size * .45;
+    return top < host.y && item.y + item.size * .08 > host.y - host.size * .76 &&
+      Math.abs(item.x-host.x) < half + host.size * .32 ? .24 : 1;
+  }
+
+  function buildingAnchor(seed,tile) {
+    const [x,y]=centers[tile];
+    return [x + (noise(seed ^ (tile*127+13))-.5)*8,
+      y + 3 + (noise(seed ^ (tile*127+19))-.5)*4];
+  }
+
+  function trailCurve(a,b) {
+    const [ax,ay]=centers[a], [bx,by]=centers[b];
+    const bend=(noise(a*144+b)-.5)*4;
+    return [ax,ay+8,(ax+bx)/2+bend,(ay+by)/2+8-bend,bx,by+8];
+  }
+
   function image(file) {
     const bitmap = new Image();
     bitmap.src = 'gii-v1-art/' + file + '.webp';
@@ -208,6 +230,7 @@
     let groundKey;
     let plazaId = null;
     let forestSignature = '';
+    let hostItem;
     let needsVisiblePaint = false;
     let grid = false;
     let occupied = new Set();
@@ -289,7 +312,7 @@
       occupied = new Set([state.world.host, ...state.structures.map((item) => item.tile)]);
       if (plazaId !== null) occupied.add(plazaId);
       const houses = state.structures.filter(b => b.kind !== 'field').map(b => {
-        const [x,y] = centers[b.tile]; return {x,y:y+4};
+        const [x,y] = buildingAnchor(state.seed,b.tile); return {x,y};
       });
       const trees = new Map();
       const objects = [];
@@ -306,22 +329,27 @@
         } else objects.push(item);
       }
       for (const building of state.structures) {
-        const [x, y] = centers[building.tile];
+        const [x, y] = building.kind === 'field' ? [centers[building.tile][0],centers[building.tile][1]+4] : buildingAnchor(state.seed,building.tile);
         const field = building.kind === 'field';
         const kind = field ? (building.left ? 11 : { bare: 8, growing: 9, ripe: 10 }[building.stage]) :
           (building.left ? 6 : 4) + Number(building.kind === 'store');
         const reveal = building.left ? 1 - .38 * building.left / root.GiiSimAI.work[building.kind] : 1;
         const growth = building.stage === 'growing' ? 1 - Math.ceil((building.ready - state.tick) / 3) / 5 : 1;
         const frame = assets.buildings ? buildingFrame(state.seed, building) : null;
-        objects.push({ kind, x, y: y + 4, size: field ? 66 : 82, reveal, growth, building: building.kind, frame });
+        objects.push({ kind, x, y, size: field ? 66 : 76, reveal, growth, building: building.kind, frame });
       }
       const [hx, hy] = centers[state.world.host];
-      objects.push({ kind: { stone: 12, jar: 13, pine: 14 }[state.player.form], x: hx, y: hy, size: state.player.form === 'pine' ? 57 : state.player.form === 'jar' ? 32 : 40 });
+      hostItem = { host:true, kind: { stone: 12, jar: 13, pine: 14 }[state.player.form], x: hx, y: hy, size: state.player.form === 'pine' ? 57 : state.player.form === 'jar' ? 32 : 40 };
+      objects.push(hostItem);
       for (const tile of gifts) {
         const [x, y] = centers[tile.id];
         objects.push({ kind: tile.cache ? 13 : 15, x: x + 13, y: y + 9, size: 20 });
       }
 
+      for (let i=0;i<objects.length;i++) {
+        const item=objects[i], opacity=hostOcclusion(item,hostItem);
+        if (opacity<1) objects[i]={...item,opacity:Math.min(item.opacity??1,opacity)};
+      }
       objects.sort(orderByFoot);
       const groups = new Map();
       for (const item of objects) {
@@ -361,26 +389,31 @@
       // Worn paths follow actual adjacent moves; no invented roads or bridges.
       p.lineCap = 'round';
       p.lineJoin = 'round';
-      for (const edge of trails.values()) {
-        const tier = trailTier(edge.visits);
-        if (!tier) continue;
-        const [ax, ay] = centers[edge.a], [bx, by] = centers[edge.b];
-        const mx = (ax + bx) / 2, my = (ay + by) / 2 + 6;
-        const bend = (noise(edge.a * 144 + edge.b) - .5) * 4;
-        // Soft layered dirt: translucent edges and an irregular lighter center.
-        for (const [w, color] of [[6 + tier * 3, 'rgba(147,124,84,.20)'],
-          [3 + tier * 2, 'rgba(179,151,105,.32)'], [1 + tier, 'rgba(205,176,125,.24)']]) {
-          p.strokeStyle = color;
-          p.lineWidth = w;
-          p.beginPath();
-          p.moveTo(ax, ay + 6);
-          p.quadraticCurveTo(mx + bend, my - bend, bx, by + 6);
-          p.stroke();
+      const junctions = new Map();
+      const links = [...trails.values()].filter(e=>trailTier(e.visits)>0);
+      for (const edge of links) {
+        const tier=trailTier(edge.visits);
+        for(const id of [edge.a,edge.b]) junctions.set(id,Math.max(tier,junctions.get(id)||0));
+      }
+      // A soft continuous network: paint each complete layer before the next
+      // so intersections don't accumulate dark edges and bright seams.
+      for (const layer of [0,1,2]) {
+        for(const edge of links) {
+          const tier=trailTier(edge.visits);
+          const [ax,ay,mx,my,bx,by]=trailCurve(edge.a,edge.b);
+          const widths=[5+tier*2.7,3+tier*1.8,1+tier*.65];
+          p.lineWidth=widths[layer];
+          p.strokeStyle=['rgba(117,100,69,.18)','rgba(184,151,104,.40)','rgba(218,188,136,.22)'][layer];
+          p.beginPath();p.moveTo(ax,ay);p.quadraticCurveTo(mx,my,bx,by);p.stroke();
         }
+      }
+      for(const [id,tier] of junctions) {
+        const [x,y]=centers[id];
+        soil(x,y+8,4+tier*1.7,3+tier*.9,.32,id+720);
       }
       // Each real building creates its own trampled ground and approach.
       for (const b of state.structures) {
-        const [x, y] = centers[b.tile];
+        const [x, y] = b.kind === 'field' ? centers[b.tile] : buildingAnchor(state.seed,b.tile);
         if (b.kind === 'field') soil(x, y + 2, 29, 20, .62, b.tile);
         else {
           soil(x, y + 3, 32, 22, .72, b.tile);
@@ -562,6 +595,14 @@
         pen.fillRect(0, 0, width, height);
       }
 
+      if (hostItem) {
+        const {x,y,size}=hostItem;
+        pen.save();
+        pen.beginPath();pen.ellipse(x,y+2,Math.max(9,size*.28),5,0,0,Math.PI*2);
+        pen.strokeStyle='#f2d18e';pen.lineWidth=1.7;pen.stroke();
+        pen.restore();
+        label(pen,'깃든 사물',x,y+19,Math.max(10,labelScale*9),true);
+      }
       if (plazaId !== null) {
         const [px,py] = centers[plazaId];
         label(pen, '공동 빈터', px, py + 22, Math.max(9, labelScale * 8));
@@ -680,6 +721,10 @@
       const scale = bounds.width / width;
       const hitX = Math.max(10 * scale, touch ? 21 : 8);
       const hitY = Math.max(15 * scale, touch ? 22 : 10);
+      if (hostItem && Math.abs(x-hostItem.x)*scale <= Math.max(22,hostItem.size*.30*scale) &&
+          Math.abs(y-hostItem.y-13)*scale <= Math.max(12,10*scale)) {
+        onTile(state.world.host,null);return;
+      }
       let closest = 1;
       let selected;
       for (const hit of hits) {
@@ -757,5 +802,5 @@
     };
   }
 
-  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }), groundMath: Object.freeze({ recordTrail, trailTier, buildingFrame, forestTier, shelterOcclusion }) };
+  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }), groundMath: Object.freeze({ recordTrail, trailTier, buildingFrame, forestTier, shelterOcclusion, hostOcclusion, buildingAnchor, trailCurve }) };
 })(globalThis, globalThis.GiiSimWorld, globalThis.GiiSim, globalThis.GiiV1Terrain);
