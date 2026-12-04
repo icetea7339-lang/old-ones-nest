@@ -21,6 +21,61 @@
   const task = (kind, target, reason, source = null, resource = null, left = duties[kind]) =>
     ({ kind, target, reason, source, resource, left });
 
+  // Personality is a stable view of the resident's identity and existing traits.
+  // Never consume the simulation RNG for a derived attribute.
+  function personalRoll(seed, id, axis) {
+    let n = (seed ^ Math.imul(id + 1, 0x9e3779b9) ^ Math.imul(axis + 1, 0x85ebca6b)) >>> 0;
+    n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+    n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+    return ((n ^ (n >>> 16)) >>> 0) % 101;
+  }
+
+  function profile(state, npc) {
+    const roll = axis => personalRoll(state.seed, npc.id, axis);
+    const score = (axis, bonus) => Math.max(5, Math.min(95, 25 + Math.round(roll(axis) * .50) + bonus));
+    const diligence = score(0, has(npc, 'diligent') ? 25 : -8);
+    const caution = score(1, has(npc, 'careful') ? 22 : has(npc, 'wary') ? 12 : -5);
+    const curiosity = score(2, has(npc, 'curious') ? 24 : has(npc, 'wary') ? -20 : -5);
+    const sociability = score(3, (has(npc, 'curious') ? 12 : 0) - (has(npc, 'wary') ? 24 : 0));
+    const early = roll(4) < 50;
+    const wake = early ? 5 + roll(5) % 2 : 7 + roll(5) % 2;
+    const sleep = early ? 20 + roll(6) % 2 : 22 + roll(6) % 2;
+    return { diligence, caution, curiosity, sociability, wake, sleep,
+      fatigueAt: Math.max(45, Math.min(73, 47 + Math.round(diligence * .29) - (npc.age >= 55 ? 5 : 0))),
+      foodTarget: Math.min(9, (npc.role === 'herbalist' ? 6 : 4) + (caution >= 60 ? 2 : 0)),
+      waterTarget: caution >= 60 ? 6 : 4,
+      woodTarget: npc.role === 'woodcutter' ? 10 + (diligence >= 65 ? 2 : 0) :
+        npc.role === 'wanderer' ? 4 : 5 + (caution >= 60 ? 2 : 0)
+    };
+  }
+
+  function preferredRest(state, npc, paths, p, center) {
+    const hour = ((state.tick + 36) % 144) / 6;
+    const home = npc.home !== null && paths.distance[npc.home] >= 0 ? npc.home : npc.tile;
+    if (!npc.settled) return null;
+    const safe = npc.bag.food > 0 && npc.bag.water > 0 && npc.needs.hunger < 45 && npc.needs.thirst < 45;
+    if (!safe) return null;
+    const atNight = hour >= p.sleep || hour < p.wake;
+    if (atNight) {
+      if (npc.needs.tired >= 14) return task('rest', home, 'night');
+      return task('wait', home, 'wait');
+    }
+    const day = Math.floor((state.tick + 36) / 144);
+    const pauseStart = 11.5 + personalRoll(state.seed, npc.id, day % 97 + 10) % 12 / 6;
+    const pauseLength = p.diligence >= 70 ? .5 : p.diligence >= 45 ? 1 : 1.5;
+    const lunch = hour >= pauseStart && hour < pauseStart + pauseLength;
+    const evening = hour >= 17 + (p.diligence >= 70 ? 2 : 0) && hour < 20.5;
+    if (lunch || evening && p.sociability >= 42) {
+      const join = center !== null && paths.distance[center] >= 0 &&
+        paths.distance[center] <= (p.sociability >= 65 ? 6 : 3) &&
+        (p.sociability >= 55 || p.sociability >= 35 && (day + npc.id) % 3 === 0);
+      const target = join ? center : home;
+      if (lunch && npc.needs.tired >= 25 && !join) return task('rest', target, 'tired');
+      if (join || lunch) return task('wait', target, 'wait');
+    }
+    return null;
+  }
+
   // Stable, derived reservation: the first hut remains the village anchor.
   // Existing saves need no migration; already occupied tiles are respected.
   function plaza(state) {
@@ -127,7 +182,9 @@
 
   function decide(state, npc, paths) {
     const { world } = state;
-    const need = strongestNeed(npc, 60);
+    const p = profile(state, npc);
+    const need = ['thirst', 'hunger', 'tired'].find(key =>
+      npc.needs[key] >= (key === 'tired' ? p.fatigueAt : p.caution >= 65 ? 53 : 60));
     const elapsed = state.tick - npc.arrived;
     if (npc.task?.kind === 'leave' || npc.distress >= 12 || (!npc.settled && elapsed >= npc.limit)) {
       return task('leave', world.entry, npc.distress >= 12 ? 'shortage' : 'visitEnd');
@@ -143,7 +200,7 @@
       if (response) return response;
       return task('wait', npc.tile, 'noRoute');
     }
-    const sleepAt = has(npc, 'diligent') ? 44 : 32;
+    const sleepAt = Math.round(p.fatigueAt * .62);
     if (night(state.tick) && npc.needs.tired >= sleepAt) {
       return task('rest', npc.home !== null && paths.distance[npc.home] >= 0 ? npc.home : npc.tile, 'night');
     }
@@ -154,30 +211,24 @@
       if (shelter) return shelter;
     }
 
-    if (has(npc, 'curious') && paths.distance[world.host] >= 0 && paths.distance[world.host] <= 7) {
+    if (p.curiosity >= 60 && paths.distance[world.host] >= 0 && paths.distance[world.host] <= (p.curiosity >= 80 ? 9 : 7)) {
       const memory = npc.memories.findLast((item) => item.action === 'host');
-      if (!memory || (state.tick - memory.tick >= 24 && map.random(state, has(npc, 'wary') ? 12 : 8) === 0)) {
+      if (!memory || (state.tick - memory.tick >= 24 && map.random(state, p.curiosity >= 80 ? 6 : 12) === 0)) {
         return task('observe', world.host, 'curious');
       }
     }
 
     if (npc.settled) {
       const center = plaza(state);
-      const hour = Math.floor(((state.tick + 36) % 144) / 6);
-      // A staggered, occasional evening visit with actual movement and work
-      // priority retained. No invented social events or artificial resources.
-      if (center !== null && hour >= 17 && hour < 21 &&
-          state.tick % 24 === npc.id % 24 && paths.distance[center] >= 0 &&
-          paths.distance[center] <= 5 && npc.needs.hunger < 45 &&
-          npc.needs.thirst < 45 && npc.needs.tired < 55 &&
-          npc.bag.food > 0 && npc.bag.water > 0) {
-        return task('wait', center, 'wait');
-      }
+      const leisure = preferredRest(state, npc, paths, p, center);
+      if (leisure) return leisure;
       const fields = state.structures.filter((item) => item.kind === 'field');
       const crop = fields.filter((item) => item.left === 0 && paths.distance[item.tile] >= 0 &&
         (item.stage === 'bare' || item.stage === 'ripe' && npc.bag.food <= bagMax.food - 4))
         .sort((a, b) => Number(b.stage === 'ripe') - Number(a.stage === 'ripe') || paths.distance[a.tile] - paths.distance[b.tile])[0];
-      if (crop) return task(crop.stage === 'ripe' ? 'reap' : 'sow', crop.tile, crop.stage === 'ripe' ? 'reap' : 'sow');
+      const farmers = state.npcs.some(n => n.settled && n.role === 'farmer' && n.id !== npc.id);
+      if (crop && (npc.role === 'farmer' || !farmers || crop.stage === 'ripe' && npc.bag.food < 3))
+        return task(crop.stage === 'ripe' ? 'reap' : 'sow', crop.tile, crop.stage === 'ripe' ? 'reap' : 'sow');
       if (!fields.length || (fields.length < 2 && npc.bag.food < 4 && fields.every((item) => item.left === 0))) {
         const field = planBuild(state, npc, paths, 'field', 'field');
         if (field) return field;
@@ -196,25 +247,27 @@
       const water = waterTask(state, paths, 'purposeWater');
       if (water) return water;
     }
-    if (npc.bag.food < (npc.role === 'herbalist' ? 6 : 5)) {
+    if (npc.bag.food < p.foodTarget) {
       const food = foodTask(state, npc, paths, npc.purpose === 'gather' ? 'purposeGather' : 'stock');
       if (food) return food;
     }
-    if (npc.bag.wood < (npc.role === 'woodcutter' ? 10 : 8)) {
+    if (npc.bag.wood < p.woodTarget) {
       const wood = woodTask(state, npc, paths, 'stock');
       if (wood) return wood;
     }
-    if (npc.bag.water < 5) {
+    if (npc.bag.water < p.waterTarget) {
       const water = waterTask(state, paths, 'stock');
       if (water) return water;
     }
     const center = npc.settled ? plaza(state) : null;
-    return task('wait', center !== null && paths.distance[center] >= 0 &&
-      paths.distance[center] <= 6 ? center : npc.tile, 'wait');
+    const join = center !== null && p.sociability >= 50 && paths.distance[center] >= 0 &&
+      paths.distance[center] <= 6;
+    const home = npc.home !== null && paths.distance[npc.home] >= 0 && paths.distance[npc.home] <= 6 ? npc.home : npc.tile;
+    return task('wait', join ? center : home, 'wait');
   }
 
   const api = { duties, reasons, costs, work, bagMax, storeMax, traits, roles, purposes, building, warehouse,
-    strongestNeed, task, decide, plaza };
+    strongestNeed, task, decide, plaza, profile, preferredRest };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GiiSimAI = api;
 })(globalThis, typeof module === 'object' && module.exports ? require('./gii-sim-world.js') : globalThis.GiiSimWorld);

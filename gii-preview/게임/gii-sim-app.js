@@ -198,6 +198,8 @@
   }
 
   function personDetails(npc) {
+    const p = ai.profile(world, npc);
+    const level = value => value >= 70 ? '높음' : value >= 45 ? '보통' : '낮음';
     const action = npc.task?.kind ?? npc.last?.action;
     const to = npc.task?.target;
     const moving = npc.last?.kind === 'move';
@@ -210,6 +212,16 @@
       el('p', (moving ? '이동 · ' : '행동 · ') + (tasks[action] ?? '입장') + (to === undefined ? '' : ' → ' + tileName(to))),
       el('p', reason),
       el('p', '현재 ' + tileName(npc.tile) + (npc.home === null ? '' : ' · 거처 ' + tileName(npc.home))),
+      el('h3', '개인 성향'),
+      el('p', '부지런함 ' + p.diligence + ' · 신중함 ' + p.caution +
+        ' · 호기심 ' + p.curiosity + ' · 사교성 ' + p.sociability),
+      el('p', '사교성 ' + level(p.sociability) + ' · ' + (p.wake <= 6 ? '아침형' : '늦은 기상형') +
+        ' · 보통 ' + p.wake + '시 기상 / ' + p.sleep + '시 취침'),
+      el('p', '선호 비축량 · 식량 ' + p.foodTarget + ' / 물 ' + p.waterTarget + ' / 목재 ' + p.woodTarget),
+      el('p', action === 'wait' && npc.settled ?
+        (npc.tile === ai.plaza(world) ? '공동 빈터에서 한가롭게 시간을 보냅니다.' :
+         npc.tile === npc.home ? '거처에서 조용히 쉬고 있습니다.' : '잠시 주변을 살핍니다.') :
+        '생활 시간과 행동은 욕구 및 진행 중인 일에 따라 달라집니다.'),
       needList(npc),
       el('h3', '가방'), statList(npc.bag),
     ];

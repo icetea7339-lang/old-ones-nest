@@ -323,6 +323,12 @@
       if (job.left === ai.duties.rest) residentLog(state, npc, 'sleep', { action: 'rest', reason: job.reason });
       npc.needs.tired = clamp(npc.needs.tired - (npc.home === from ? 21 : 14));
     }
+    // Quiet downtime has a real, modest fatigue benefit. It cannot feed or
+    // hydrate a resident, and it does not change resource accounting.
+    if (job.kind === 'wait' && npc.settled &&
+        (npc.tile === npc.home || npc.tile === ai.plaza(state))) {
+      npc.needs.tired = clamp(npc.needs.tired - 3);
+    }
     if (--job.left > 0) return false;
     npc.task = null;
     switch (job.kind) {
