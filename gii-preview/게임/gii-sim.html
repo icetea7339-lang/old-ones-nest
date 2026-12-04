@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#263a32">
+  <title>기이 · 0.5.3-V1</title>
+  <link rel="stylesheet" href="gii-sim-style.css">
+  <script defer src="gii-sim-world.js"></script>
+  <script defer src="gii-sim-ai.js"></script>
+  <script defer src="gii-sim-engine.js"></script>
+  <script defer src="gii-sim-storage.js"></script>
+  <script defer src="gii-sim-clock.js"></script>
+  <script defer src="gii-v1-terrain.js"></script>
+  <script defer src="gii-sim-map.js"></script>
+  <script defer src="gii-sim-app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="frame mast-inner">
+      <h1 class="brand">기이 <span lang="zh-Hant">奇異</span></h1>
+      <details class="management" id="management">
+        <summary>세계 관리</summary>
+        <div class="manage-body">
+          <label for="seed-input">새 세계 시드</label>
+          <div class="controls"><input id="seed-input" inputmode="numeric" type="text" maxlength="10" placeholder="비우면 무작위">
+            <button id="new-world" type="button">새 세계</button></div>
+          <p id="seed-error" role="alert" hidden></p>
+          <label class="check"><input type="checkbox" id="large"> 큰 글자 1.3배</label>
+          <div class="save-controls"><button type="button" id="save">지금 저장</button><p id="save-status"></p></div>
+        </div>
+      </details>
+    </div>
+  </header>
+  <main class="frame">
+    <section id="problem" class="problem" hidden aria-labelledby="problem-title">
+      <h2 id="problem-title" tabindex="-1"></h2><p id="problem-text" role="alert"></p>
+      <div id="problem-actions" class="controls"></div>
+    </section>
+    <div id="world" hidden>
+      <section class="overview" aria-label="세계 상태">
+        <div><p class="date" id="date"></p><p id="presence"></p></div>
+        <div class="controls speed" aria-label="시간 배속">
+          <button type="button" data-speed="0">정지</button><button type="button" data-speed="1">1배</button>
+          <button type="button" data-speed="2">2배</button><button type="button" data-speed="4">4배</button>
+        </div>
+        <span id="energy"></span>
+      </section>
+      <div class="workspace">
+        <section class="panel terrain-panel" aria-labelledby="region">
+          <div class="panel-head"><h2 id="region"></h2><span class="seed" id="seed"></span></div>
+          <div id="map-scroll" tabindex="0" role="region" aria-label="마을 지도 창"><p class="art-loading" role="status">지도 그림을 불러오는 중입니다.</p><p class="art-error" role="status">지도 그림을 불러오지 못했습니다. 아래 타일 선택으로 살펴볼 수 있습니다.</p><canvas id="map" aria-label="마을 지도. 아래 타일 선택으로도 살펴볼 수 있습니다.">아래 타일 선택을 사용해 주세요.</canvas></div>
+          <div class="map-controls" role="group" aria-label="지도 조작">
+            <button type="button" id="home-tile">깃든 곳</button>
+            <button type="button" id="grid-toggle" aria-pressed="false">격자</button>
+            <button type="button" id="zoom-out" aria-label="지도 축소">−</button>
+            <button type="button" id="zoom-in" aria-label="지도 확대">+</button>
+            <button type="button" id="zoom-fit" aria-label="지도 기본 배율">기본</button>
+            <label class="sr-only" for="tiles">타일 선택</label><select id="tiles"></select>
+          </div>
+        </section>
+        <div class="sidebar">
+          <details class="panel inspector" id="inspector">
+            <summary>타일과 주민</summary>
+            <label class="sr-only" for="people">주민 선택</label><select id="people"></select>
+            <div id="details"></div>
+          </details>
+          <section class="panel intervention" aria-labelledby="power-title">
+            <div class="panel-head"><h2 id="power-title"></h2></div>
+            <p id="power-note"></p>
+            <div class="power"><button id="rustle" type="button"></button><p id="rustle-info"></p></div>
+            <div class="power"><button id="personal" type="button"></button><p id="personal-info"></p></div>
+          </section>
+        </div>
+      </div>
+      <details class="panel records" id="records">
+        <summary>살아온 기록</summary>
+        <p id="log-empty">아직 발자국이 없습니다.</p>
+        <ol id="log"></ol>
+      </details>
+    </div>
+  </main>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+    <div class="controls"><button type="button" id="cancel">돌아가기</button><button type="button" id="accept">확인</button></div>
+  </dialog>
+  <noscript>세계를 열려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</body>
+</html>
