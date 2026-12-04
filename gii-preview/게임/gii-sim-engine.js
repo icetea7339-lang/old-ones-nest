@@ -238,7 +238,7 @@
     const starting = !item;
     if (!item) {
       const { world } = state;
-      if (npc.tile === world.host || npc.tile === world.entry || !map.farmland(world.tiles[npc.tile]) ||
+      if (npc.tile === world.host || npc.tile === world.entry || npc.tile === ai.plaza(state) || !map.farmland(world.tiles[npc.tile]) ||
           npc.bag.wood < ai.costs[job.kind] ||
           (job.kind === 'store' && (state.structures.some((x) => x.kind === 'store') || state.npcs.filter((x) => x.settled).length < 2)) ||
           (job.kind === 'field' && state.structures.filter((x) => x.kind === 'field').length >= 2)) return false;

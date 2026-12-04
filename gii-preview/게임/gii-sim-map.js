@@ -83,6 +83,20 @@
     return (building.kind === 'store' ? 2 : 0) + variant + (building.left > 0 ? 4 : 0);
   }
 
+  function forestTier(tile) {
+    const stock = tile.resources?.wood ?? 10;
+    return stock <= 0 ? 0 : stock <= 3 ? 1 : stock <= 6 ? 2 : 3;
+  }
+  function isTree(item) {
+    return item.prop && !item.ridge && [0, 1, 19].includes(item.kind);
+  }
+  function shelterOcclusion(item, houses) {
+    // Only foreground canopies that overlap a house are made translucent.
+    return isTree(item) && houses.some(h => item.y >= h.y && item.y - h.y <= 48 &&
+      Math.abs(item.x - h.x) <= 35 + item.size * .16 &&
+      item.y - item.size * .72 < h.y - 12) ? .30 : 1;
+  }
+
   function image(file) {
     const bitmap = new Image();
     bitmap.src = 'gii-v1-art/' + file + '.webp';
@@ -192,6 +206,8 @@
     let trailTick = -1;
     let groundOverlay;
     let groundKey;
+    let plazaId = null;
+    let forestSignature = '';
     let needsVisiblePaint = false;
     let grid = false;
     let occupied = new Set();
@@ -260,8 +276,10 @@
       if (scene && preparedTick === state.tick) return;
       preparedTick = state.tick;
       const gifts = state.world.tiles.filter((tile) => tile.giftFood || tile.cache);
+      plazaId = root.GiiSimAI.plaza?.(state) ?? null;
+      forestSignature = state.world.tiles.filter(t => t.terrain === 'forest').map(forestTier).join('');
       const key = JSON.stringify([
-        lighting.sun, state.player.form,
+        lighting.sun, state.player.form, plazaId, forestSignature,
         state.structures.map(({ tile, kind, left, stage, ready }) =>
           [tile, kind, left, stage, stage === 'growing' ? Math.ceil((ready - state.tick) / 3) : null]),
         gifts.map(({ id, giftFood, cache }) => [id, Boolean(giftFood), Boolean(cache)]),
@@ -269,7 +287,24 @@
       if (scene?.key === key) return;
 
       occupied = new Set([state.world.host, ...state.structures.map((item) => item.tile)]);
-      const objects = terrain.props.filter((item) => !occupied.has(item.tile));
+      if (plazaId !== null) occupied.add(plazaId);
+      const houses = state.structures.filter(b => b.kind !== 'field').map(b => {
+        const [x,y] = centers[b.tile]; return {x,y:y+4};
+      });
+      const trees = new Map();
+      const objects = [];
+      for (const item of terrain.props) {
+        if (occupied.has(item.tile)) continue;
+        if (state.world.tiles[item.tile].terrain === 'forest' && isTree(item)) {
+          const tier = forestTier(state.world.tiles[item.tile]);
+          const rank = trees.get(item.tile) ?? 0;
+          trees.set(item.tile,rank+1);
+          if (!tier || tier === 1 && rank > 0 || tier === 2 && rank > 1) continue;
+          const adjusted = {...item, size: item.size * (tier === 1 ? .58 : tier === 2 ? .82 : 1)};
+          adjusted.opacity = shelterOcclusion(adjusted,houses);
+          objects.push(adjusted);
+        } else objects.push(item);
+      }
       for (const building of state.structures) {
         const [x, y] = centers[building.tile];
         const field = building.kind === 'field';
@@ -299,7 +334,7 @@
     }
 
     function prepareGround() {
-      const key = state.structures.map(b => b.tile + ':' + b.kind).join('|');
+      const key = state.structures.map(b => b.tile + ':' + b.kind).join('|') + ';' + plazaId + ';' + forestSignature;
       if (groundOverlay && groundKey === key) return;
       groundKey = key;
       groundOverlay = surface(width, height);
@@ -352,6 +387,16 @@
           soil(x + 1, y + 16, 16, 12, .58, b.tile + 144);
         }
       }
+      // Cleared forest floors reflect actual remaining resource stock.
+      for (const tile of state.world.tiles) if (tile.terrain === 'forest' && forestTier(tile) <= 1 && !occupied.has(tile.id)) {
+        const [x,y] = centers[tile.id];
+        soil(x,y,24,18,forestTier(tile) === 0 ? .64 : .30,tile.id+288);
+      }
+      if (plazaId !== null) {
+        const [x,y] = centers[plazaId];
+        soil(x,y+4,29,23,.90,plazaId+432);
+        soil(x-5,y+6,21,16,.68,plazaId+576);
+      }
       // Mask out actual water and the outer vignette, using terrain raster data.
       if (terrain.landMask) {
         p.globalCompositeOperation = 'destination-in';
@@ -362,6 +407,7 @@
 
     function drawObject(context, item, time) {
       const { x, y, size, kind, growth, reveal } = item;
+      context.globalAlpha = item.opacity ?? 1;
       const smallProp = item.prop && (kind === 3 || kind >= 16);
       if (!smallProp) shadow(context, x, y, size * .82, lighting.sun);
       if (item.building && item.building !== 'field') {
@@ -370,7 +416,7 @@
       }
       if (growth < 1) {
         sprite(context, assets.objects, 8, x, y, size);
-        context.globalAlpha = growth;
+        context.globalAlpha = growth * (item.opacity ?? 1);
       }
       const sway = time !== undefined && !motion.matches && scene.reeds.has(item) ? Math.sin(time * .75 + x) * .025 : 0;
       const newBuilding = item.frame !== null && item.frame !== undefined && assets.buildings;
@@ -516,6 +562,10 @@
         pen.fillRect(0, 0, width, height);
       }
 
+      if (plazaId !== null) {
+        const [px,py] = centers[plazaId];
+        label(pen, '공동 빈터', px, py + 22, Math.max(9, labelScale * 8));
+      }
       const [ex, ey] = centers[state.world.entry];
       label(pen, '입구', ex, ey + 16, Math.max(10, labelScale * 8));
       const selected = hits.find((item) => item.npc.id === person);
@@ -707,5 +757,5 @@
     };
   }
 
-  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }), groundMath: Object.freeze({ recordTrail, trailTier, buildingFrame }) };
+  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }), groundMath: Object.freeze({ recordTrail, trailTier, buildingFrame, forestTier, shelterOcclusion }) };
 })(globalThis, globalThis.GiiSimWorld, globalThis.GiiSim, globalThis.GiiV1Terrain);

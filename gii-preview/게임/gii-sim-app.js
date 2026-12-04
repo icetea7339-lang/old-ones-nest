@@ -47,6 +47,7 @@
   let tile = world?.world.host ?? null;
   let person = null;
   let initialTiles = null;
+  let initialPlaza = null;
   let initialPeople = '';
   let journalEvent = null;
   let invalid = false;
@@ -89,7 +90,7 @@
   }
   const personName = (npc) => npc.name + ' #' + npc.id;
   const coord = (id) => map.xy(id).map((axis) => axis + 1).join('·');
-  const tileName = (id) => terrain[world.world.tiles[id].terrain] + ' ' + coord(id);
+  const tileName = (id) => (id === ai.plaza(world) ? '공동 빈터' : terrain[world.world.tiles[id].terrain]) + ' ' + coord(id);
   const countStock = (stock) => map.keys.map((key) => resources[key] + ' ' + stock[key]).join(' · ');
 
   function notifyProblem() {
@@ -225,6 +226,8 @@
     const details = [el('h3', tileName(id)), statList({ ...spot.resources, water: spot.resources.water + spot.cache })];
     if (id === world.world.host) details.push(el('p', forms[world.player.form] + '에 깃들어 있습니다.'));
     if (id === world.world.entry) details.push(el('p', '밖에서 오는 사람은 이 입구로 들어옵니다.'));
+    if (id === ai.plaza(world)) details.push(el('p', '첫 주거지 곁에 마련한 공동 빈터입니다. 여유가 있는 정착민이 찾아오며 건축 부지로 쓰지 않습니다.'));
+    if (spot.terrain === 'forest') details.push(el('p', '남은 목재량에 따라 숲이 성기거나 무성해집니다. 나무는 시간이 지나면 다시 자랍니다.'));
     if (spot.terrain === 'river') details.push(el('p', '사람은 강에 들어가지 않고 이웃 육지에서 물을 뜹니다.'));
     if (spot.terrain === 'mountain') details.push(el('p', '이 산은 걸어서 지날 수 없습니다.'));
     if (spot.cache) details.push(el('p', '항아리가 모은 물 ' + spot.cache));
@@ -251,8 +254,10 @@
   function selectors() {
     const tiles = byId('tiles');
     const select = byId('people');
-    if (initialTiles !== world.world) {
+    const center = ai.plaza(world);
+    if (initialTiles !== world.world || initialPlaza !== center) {
       initialTiles = world.world;
+      initialPlaza = center;
       tiles.replaceChildren(...world.world.tiles.map(({ id }) => {
         const option = el('option', tileName(id));
         option.value = id;
@@ -339,7 +344,7 @@
     const residents = world.npcs.filter((npc) => npc.settled).length;
     set('date', time(world.tick));
     set('presence', '방문자 ' + (world.npcs.length - residents) + ' · 정착민 ' + residents +
-      ' · 건물 ' + world.structures.filter((item) => !item.left).length);
+      ' · 건물 ' + world.structures.filter((item) => !item.left).length + (ai.plaza(world) !== null ? ' · 공동 빈터 1' : ''));
     set('region', world.world.name);
     set('seed', '시드 ' + world.seed);
     for (const button of document.querySelectorAll('[data-speed]')) {

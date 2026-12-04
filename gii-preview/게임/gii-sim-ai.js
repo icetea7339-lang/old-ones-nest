@@ -21,6 +21,24 @@
   const task = (kind, target, reason, source = null, resource = null, left = duties[kind]) =>
     ({ kind, target, reason, source, resource, left });
 
+  // Stable, derived reservation: the first hut remains the village anchor.
+  // Existing saves need no migration; already occupied tiles are respected.
+  function plaza(state) {
+    const first = state.structures.find(b => b.kind === 'hut');
+    if (!first || first.left) return null;
+    const { world } = state;
+    const paths = map.search(world, first.tile, 3);
+    const candidates = paths.order.filter(id => id !== world.host && id !== world.entry &&
+      !building(state, id) && map.farmland(world.tiles[id]));
+    candidates.sort((a, b) => {
+      const score = id => paths.distance[id] * 10 +
+        (world.tiles[id].terrain === 'fertile' ? 3 : 0) -
+        map.neighbors[id].filter(n => map.farmland(world.tiles[n])).length * .4;
+      return score(a) - score(b) || a - b;
+    });
+    return candidates[0] ?? null;
+  }
+
   function foodTask(state, npc, paths, reason) {
     const { world } = state;
     const store = warehouse(state);
@@ -52,7 +70,16 @@
     if (store?.stock.wood >= 2 && paths.distance[store.tile] >= 0 && reason !== 'stock') {
       return task('withdraw', store.tile, reason, null, 'wood');
     }
-    const id = paths.order.find((id) => state.world.tiles[id].resources.wood > 0);
+    const candidates = paths.order.filter(id => state.world.tiles[id].resources.wood > 0);
+    const first = candidates[0];
+    const center = plaza(state);
+    const huts = state.structures.filter(b => b.kind === 'hut');
+    // Prefer nearby trees that actually obstruct the growing settlement, but
+    // do not send a thirsty or hungry worker on a long detour for wood.
+    const nearVillage = first === undefined ? undefined : candidates.find(id =>
+      id !== state.world.host && paths.distance[id] <= paths.distance[first] + 2 &&
+      (huts.some(b => map.adjacent(b.tile, id)) || center !== null && map.adjacent(center, id)));
+    const id = nearVillage ?? first;
     return id === undefined ? null : task('wood', id, reason, null, 'wood', has(npc, 'diligent') ? 1 : 2);
   }
 
@@ -70,8 +97,10 @@
   function siteFor(state, paths, kind, around) {
     const { world } = state;
     const homePath = around === null ? null : map.search(world, around, 6);
-    return paths.order.find((id) => {
-      if (id === world.host || id === world.entry || building(state, id) || !map.farmland(world.tiles[id])) return false;
+    const center = plaza(state);
+    const centerPath = center === null ? null : map.search(world, center);
+    const candidates = paths.order.filter((id) => {
+      if (id === world.host || id === world.entry || id === center || building(state, id) || !map.farmland(world.tiles[id])) return false;
       if (homePath && homePath.distance[id] < 0) return false;
       if (kind !== 'hut') return true;
       const near = map.search(world, id, 5).order;
@@ -79,6 +108,15 @@
         near.some((tile) => map.banks(world, tile).some((river) => world.tiles[river].resources.water > 0) ||
           world.tiles[tile].cache > 0);
     });
+    if (!centerPath) return candidates[0];
+    const score = id => {
+      const distance = centerPath.distance[id];
+      if (distance < 0) return 10000 + paths.distance[id];
+      const ideal = kind === 'field' ? 3 : 1;
+      const waterBonus = kind === 'field' && map.banks(world, id).length ? -4 : 0;
+      return Math.abs(distance - ideal) * 3 + paths.distance[id] * .75 + waterBonus;
+    };
+    return candidates.sort((a,b) => score(a)-score(b) || a-b)[0];
   }
 
   function planBuild(state, npc, paths, kind, reason) {
@@ -124,6 +162,17 @@
     }
 
     if (npc.settled) {
+      const center = plaza(state);
+      const hour = Math.floor(((state.tick + 36) % 144) / 6);
+      // A staggered, occasional evening visit with actual movement and work
+      // priority retained. No invented social events or artificial resources.
+      if (center !== null && hour >= 17 && hour < 21 &&
+          state.tick % 24 === npc.id % 24 && paths.distance[center] >= 0 &&
+          paths.distance[center] <= 5 && npc.needs.hunger < 45 &&
+          npc.needs.thirst < 45 && npc.needs.tired < 55 &&
+          npc.bag.food > 0 && npc.bag.water > 0) {
+        return task('wait', center, 'wait');
+      }
       const fields = state.structures.filter((item) => item.kind === 'field');
       const crop = fields.filter((item) => item.left === 0 && paths.distance[item.tile] >= 0 &&
         (item.stage === 'bare' || item.stage === 'ripe' && npc.bag.food <= bagMax.food - 4))
@@ -159,11 +208,13 @@
       const water = waterTask(state, paths, 'stock');
       if (water) return water;
     }
-    return task('wait', npc.tile, 'wait');
+    const center = npc.settled ? plaza(state) : null;
+    return task('wait', center !== null && paths.distance[center] >= 0 &&
+      paths.distance[center] <= 6 ? center : npc.tile, 'wait');
   }
 
   const api = { duties, reasons, costs, work, bagMax, storeMax, traits, roles, purposes, building, warehouse,
-    strongestNeed, task, decide };
+    strongestNeed, task, decide, plaza };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GiiSimAI = api;
 })(globalThis, typeof module === 'object' && module.exports ? require('./gii-sim-world.js') : globalThis.GiiSimWorld);
