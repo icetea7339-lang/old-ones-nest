@@ -58,6 +58,31 @@
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   }
 
+  // Visual-only wear. One count per committed NPC move, capped to keep the
+  // network bounded by the actual traversable edges of this world.
+  function recordTrail(trails, world, action, tick) {
+    if (action?.kind !== 'move' || action.tick !== tick || action.from === action.to ||
+        !geometry.passable(world, action.from) || !geometry.passable(world, action.to) ||
+        !geometry.adjacent(action.from, action.to)) return false;
+    const a = Math.min(action.from, action.to), b = Math.max(action.from, action.to);
+    const key = a + ':' + b;
+    const visits = trails.get(key)?.visits || 0;
+    if (visits >= 16) return false;
+    trails.set(key, { a, b, visits: visits + 1 });
+    return trailTier(visits) !== trailTier(visits + 1);
+  }
+
+  function trailTier(visits) {
+    return visits < 2 ? 0 : visits < 5 ? 1 : visits < 10 ? 2 : 3;
+  }
+
+  // A tile's visual variant remains stable during construction, reload and growth.
+  function buildingFrame(seed, building) {
+    if (building.kind !== 'hut' && building.kind !== 'store') return null;
+    const variant = Number(noise((seed ^ Math.imul(building.tile + 1, 0x9e3779b9)) >>> 0) >= .5);
+    return (building.kind === 'store' ? 2 : 0) + variant + (building.left > 0 ? 4 : 0);
+  }
+
   function image(file) {
     const bitmap = new Image();
     bitmap.src = 'gii-v1-art/' + file + '.webp';
@@ -163,6 +188,10 @@
     let quality = { hz: 60, bad: 0, good: 0 };
     let paintCost = 0;
     let walkSegments = new Map();
+    let trails = new Map();
+    let trailTick = -1;
+    let groundOverlay;
+    let groundKey;
     let needsVisiblePaint = false;
     let grid = false;
     let occupied = new Set();
@@ -200,9 +229,9 @@
       if (!document.hidden) paint();
     });
 
-    Promise.all(['terrain', 'scree', 'objects', 'people', 'people-clay', 'people-work', 'people-work-clay', 'ridges'].map(image))
-      .then(([ground, scree, objects, people, clay, work, workClay, ridges]) => {
-        assets = { textures: terrainArt.readTextures(ground, scree), objects, people, clay, work, workClay, ridges };
+    Promise.all(['terrain', 'scree', 'objects', 'people', 'people-clay', 'people-work', 'people-work-clay', 'ridges'].map(image).concat(image('buildings-v12').catch(() => null)))
+      .then(([ground, scree, objects, people, clay, work, workClay, ridges, buildings]) => {
+        assets = { textures: terrainArt.readTextures(ground, scree), objects, people, clay, work, workClay, ridges, buildings };
         resizeSurface();
         view.dataset.art = 'ready';
       }).catch(() => {
@@ -225,6 +254,8 @@
         sourceWorld = state.world;
         terrain = terrainArt.create(state.world, assets.textures, { width, height, centers, radius, slope, seed: state.seed, ridges: true });
         scene = undefined;
+        groundOverlay = undefined;
+        groundKey = undefined;
       }
       if (scene && preparedTick === state.tick) return;
       preparedTick = state.tick;
@@ -246,10 +277,11 @@
           (building.left ? 6 : 4) + Number(building.kind === 'store');
         const reveal = building.left ? 1 - .38 * building.left / root.GiiSimAI.work[building.kind] : 1;
         const growth = building.stage === 'growing' ? 1 - Math.ceil((building.ready - state.tick) / 3) / 5 : 1;
-        objects.push({ kind, x, y: y + 4, size: field ? 62 : 73, reveal, growth });
+        const frame = assets.buildings ? buildingFrame(state.seed, building) : null;
+        objects.push({ kind, x, y: y + 4, size: field ? 66 : 82, reveal, growth, building: building.kind, frame });
       }
       const [hx, hy] = centers[state.world.host];
-      objects.push({ kind: { stone: 12, jar: 13, pine: 14 }[state.player.form], x: hx, y: hy, size: 53 });
+      objects.push({ kind: { stone: 12, jar: 13, pine: 14 }[state.player.form], x: hx, y: hy, size: state.player.form === 'pine' ? 57 : state.player.form === 'jar' ? 32 : 40 });
       for (const tile of gifts) {
         const [x, y] = centers[tile.id];
         objects.push({ kind: tile.cache ? 13 : 15, x: x + 13, y: y + 9, size: 20 });
@@ -266,16 +298,84 @@
       scene = { key, groups, bands: new Map(), reeds };
     }
 
+    function prepareGround() {
+      const key = state.structures.map(b => b.tile + ':' + b.kind).join('|');
+      if (groundOverlay && groundKey === key) return;
+      groundKey = key;
+      groundOverlay = surface(width, height);
+      const p = groundOverlay.getContext('2d');
+      // Feathered earth pigment, tinted and stippled rather than a flat decal.
+      function soil(x, y, rx, ry, strength, seed) {
+        p.save();
+        p.translate(x, y);
+        p.scale(rx, ry);
+        const fade = p.createRadialGradient(0, 0, .18, 0, 0, 1);
+        fade.addColorStop(0, 'rgba(184,151,108,' + strength + ')');
+        fade.addColorStop(.62, 'rgba(175,145,101,' + strength * .84 + ')');
+        fade.addColorStop(1, 'rgba(145,125,86,0)');
+        p.fillStyle = fade;
+        p.fillRect(-1, -1, 2, 2);
+        p.restore();
+        for (let i = 0; i < 28; i++) {
+          const a = noise(seed * 127 + i * 3 + 7) * Math.PI * 2;
+          const r = Math.sqrt(noise(seed * 127 + i * 3 + 8)) * .78;
+          p.fillStyle = i % 3 ? 'rgba(111,91,62,.13)' : 'rgba(225,195,144,.22)';
+          p.fillRect(x + Math.cos(a) * r * rx, y + Math.sin(a) * r * ry, 1.2, .8);
+        }
+      }
+      // Worn paths follow actual adjacent moves; no invented roads or bridges.
+      p.lineCap = 'round';
+      p.lineJoin = 'round';
+      for (const edge of trails.values()) {
+        const tier = trailTier(edge.visits);
+        if (!tier) continue;
+        const [ax, ay] = centers[edge.a], [bx, by] = centers[edge.b];
+        const mx = (ax + bx) / 2, my = (ay + by) / 2 + 6;
+        const bend = (noise(edge.a * 144 + edge.b) - .5) * 4;
+        // Soft layered dirt: translucent edges and an irregular lighter center.
+        for (const [w, color] of [[6 + tier * 3, 'rgba(147,124,84,.20)'],
+          [3 + tier * 2, 'rgba(179,151,105,.32)'], [1 + tier, 'rgba(205,176,125,.24)']]) {
+          p.strokeStyle = color;
+          p.lineWidth = w;
+          p.beginPath();
+          p.moveTo(ax, ay + 6);
+          p.quadraticCurveTo(mx + bend, my - bend, bx, by + 6);
+          p.stroke();
+        }
+      }
+      // Each real building creates its own trampled ground and approach.
+      for (const b of state.structures) {
+        const [x, y] = centers[b.tile];
+        if (b.kind === 'field') soil(x, y + 2, 29, 20, .62, b.tile);
+        else {
+          soil(x, y + 3, 32, 22, .72, b.tile);
+          soil(x + 1, y + 16, 16, 12, .58, b.tile + 144);
+        }
+      }
+      // Mask out actual water and the outer vignette, using terrain raster data.
+      if (terrain.landMask) {
+        p.globalCompositeOperation = 'destination-in';
+        p.drawImage(terrain.landMask, 0, 0);
+        p.globalCompositeOperation = 'source-over';
+      }
+    }
+
     function drawObject(context, item, time) {
       const { x, y, size, kind, growth, reveal } = item;
       const smallProp = item.prop && (kind === 3 || kind >= 16);
       if (!smallProp) shadow(context, x, y, size * .82, lighting.sun);
+      if (item.building && item.building !== 'field') {
+        // Dense contact shadow directly beneath the structural footprint.
+        context.drawImage(shadowImage, x - size * .33, y - size * .13, size * .66, size * .22);
+      }
       if (growth < 1) {
         sprite(context, assets.objects, 8, x, y, size);
         context.globalAlpha = growth;
       }
       const sway = time !== undefined && !motion.matches && scene.reeds.has(item) ? Math.sin(time * .75 + x) * .025 : 0;
-      sprite(context, item.ridge ? assets.ridges : assets.objects, kind, x, y, size, false, sway, reveal);
+      const newBuilding = item.frame !== null && item.frame !== undefined && assets.buildings;
+      sprite(context, newBuilding ? assets.buildings : item.ridge ? assets.ridges : assets.objects,
+        newBuilding ? item.frame : kind, x, y, size, false, sway, reveal);
       context.globalAlpha = 1;
     }
 
@@ -319,7 +419,7 @@
       const atlas = tool === undefined ? (clay ? assets.clay : assets.people) : (clay ? assets.workClay : assets.work);
       const bob = moving ? pose.bob : 0;
       return {
-        npc, kind, atlas, flip, bob, action, size: npc.age >= 55 ? 49 : 52,
+        npc, kind, atlas, flip, bob, action, size: npc.age >= 55 ? 36 : 39,
         x: mix(fx, tx, travel) + (offset - .5) * 21,
         y: mix(fy, ty, travel) + footOffset + offset * 7,
       };
@@ -381,6 +481,8 @@
       prepareScene();
       const visualTime = state.tick + elapsed - 1;
       pen.drawImage(terrain.canvas, 0, 0);
+      prepareGround();
+      pen.drawImage(groundOverlay, 0, 0);
       terrainArt.drawWater(pen, terrain.water, visualTime);
       if (grid || selection !== null && person === null) drawGrid();
       drawEffect();
@@ -430,6 +532,9 @@
         facing.clear();
         previousFacing.clear();
         walkSegments.clear();
+        trails.clear();
+        trailTick = next.tick;
+        groundOverlay = undefined;
         elapsed = 1;
         stamp = undefined;
         committedEffect = null;
@@ -464,6 +569,14 @@
           const to = turn ? centers[worker.last.to][0] : 0;
           facing.set(worker.id, from === to ? previousFacing.get(worker.id) ?? noise(worker.id + 82) < .5 : to < from);
         }
+      }
+      if (trailTick !== next.tick) {
+        // Only the latest committed move is observable, even after a multi-tick jump.
+        // Never infer intermediate routes or persist rendering data into a save.
+        for (const worker of next.npcs) {
+          if (recordTrail(trails, next.world, worker.last, next.tick)) groundOverlay = undefined;
+        }
+        trailTick = next.tick;
       }
       state = next;
       tick = next.tick;
@@ -594,5 +707,5 @@
     };
   }
 
-  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }) };
+  root.GiiSimMap = { create, motionMath: Object.freeze({ nextWalk, walkPose, cadence, nextDeadline }), groundMath: Object.freeze({ recordTrail, trailTier, buildingFrame }) };
 })(globalThis, globalThis.GiiSimWorld, globalThis.GiiSim, globalThis.GiiV1Terrain);
